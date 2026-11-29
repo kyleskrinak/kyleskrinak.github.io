@@ -1,0 +1,45 @@
+name: Pages redirect stub
+
+# kyleskrinak.github.io serves a noindex redirect to kyle.skrinak.com, so old
+# github.io links still land on the site. This workflow publishes
+# .github/pages-stub/ there whenever the stub or this file changes on main.
+# The github-pages environment accepts deploys from main only, so run a manual
+# dispatch from main.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/pages-stub/**
+      - .github/workflows/pages-stub.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy redirect stub
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        # Pinned to SHA (v4) — consistent supply-chain posture across all workflows.
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: .github/pages-stub
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

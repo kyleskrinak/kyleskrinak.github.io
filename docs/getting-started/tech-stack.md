@@ -16,7 +16,7 @@ See [README.md - Tech Stack](../../README.md#-tech-stack) for the current techno
 | **Search** | [Pagefind](https://pagefind.app/) | 1.x |
 | **Testing** | [Playwright](https://playwright.dev/) | 1.x |
 | **CI/CD** | GitHub Actions | - |
-| **Deployment** | AWS S3/CloudFront (prod), GitHub Pages (disaster-recovery fallback) | - |
+| **Deployment** | AWS S3/CloudFront (prod), GitHub Pages (legacy redirect) | - |
 
 ## Development Tools
 
@@ -36,7 +36,7 @@ See [README.md - Tech Stack](../../README.md#-tech-stack) for the current techno
 ## Infrastructure
 
 - **Hosting (Production)**: AWS S3 + CloudFront
-- **Hosting (Disaster-Recovery Fallback)**: GitHub Pages, publishing is manual (a quarterly scheduled dry run never deploys)
+- **Hosting (Legacy Redirect)**: GitHub Pages serves a noindex redirect from `kyleskrinak.github.io` to `kyle.skrinak.com`. `pages-stub.yml` publishes it from `.github/pages-stub/` when the stub or the workflow changes on main, or on a manual dispatch from main.
 - **Analytics**: Cloudflare Web Analytics
 - **CI/CD**: GitHub Actions workflows
 

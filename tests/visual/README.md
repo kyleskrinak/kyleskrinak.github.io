@@ -1,6 +1,6 @@
 # Visual Regression Testing
 
-Playwright-based visual regression tests to catch unintended changes in layout, styling, and responsive design across different environments (local, production, and the GitHub Pages disaster-recovery fallback).
+Playwright-based visual regression tests to catch unintended changes in layout, styling, and responsive design across different environments (local and production).
 
 ## Quick Start
 
@@ -319,7 +319,7 @@ scripts/visual-test.sh (helper script)
 1. **Baselines committed to repo** — update with `npm run test:visual:baseline:docker` (matches CI's Ubuntu font rendering) and commit the PNGs; `pr-visual-check.yml` gates PRs to develop against them
 2. **Review diffs carefully** before accepting failures as baselines
 3. **Run before pushing** to catch regressions early
-4. **Test before launch** (local → production); reserve the GitHub Pages fallback for disaster-recovery drills, not routine pre-launch checks
+4. **Test before launch** (local → production)
 5. **Keep tests updated** when intentionally changing design
 
 ## Resources

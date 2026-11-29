@@ -136,15 +136,15 @@ Full detail: **[Supply-Chain Security](./docs/operations/supply-chain.md)** · [
 
 ## 💻 Tech Stack
 
-| Layer          | Technology                                                                 |
-| -------------- | -------------------------------------------------------------------------- |
-| **Framework**  | [Astro](https://astro.build/)                                              |
-| **Styling**    | [TailwindCSS](https://tailwindcss.com/)                                    |
-| **Language**   | [TypeScript](https://www.typescriptlang.org/)                              |
-| **Search**     | [Pagefind](https://pagefind.app/)                                          |
-| **Testing**    | [Playwright](https://playwright.dev/)                                      |
-| **Deployment** | GitHub Pages (disaster-recovery fallback) + AWS S3/CloudFront (production) |
-| **CI/CD**      | GitHub Actions                                                             |
+| Layer          | Technology                                                      |
+| -------------- | --------------------------------------------------------------- |
+| **Framework**  | [Astro](https://astro.build/)                                   |
+| **Styling**    | [TailwindCSS](https://tailwindcss.com/)                         |
+| **Language**   | [TypeScript](https://www.typescriptlang.org/)                   |
+| **Search**     | [Pagefind](https://pagefind.app/)                               |
+| **Testing**    | [Playwright](https://playwright.dev/)                           |
+| **Deployment** | AWS S3/CloudFront (production) + GitHub Pages (legacy redirect) |
+| **CI/CD**      | GitHub Actions                                                  |
 
 ## 📈 Performance
 
