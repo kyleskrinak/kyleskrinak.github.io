@@ -1,16 +1,14 @@
-.PHONY: build docker-test local-test test push clean help
+.PHONY: build docker-test local-test test clean help
 
 help:
 	@echo "Available commands:"
 	@echo "  make local-test      - Build locally with npm (quick feedback)"
 	@echo "  make docker-test     - Build in Docker (matches GitHub Actions environment)"
 	@echo "  make test            - Run both local and Docker tests"
-	@echo "  make push            - Test both then push to GitHub"
 	@echo "  make clean           - Remove Docker image"
 	@echo ""
 	@echo "Quick start:"
 	@echo "  make test            - Verify everything works"
-	@echo "  make push            - Deploy with full testing"
 
 local-test:
 	@echo "🏗️  Running local build test..."
@@ -23,11 +21,6 @@ docker-test:
 test: local-test docker-test
 	@echo ""
 	@echo "✅ All tests passed!"
-
-push: test
-	@echo ""
-	@echo "📤 Pushing to GitHub..."
-	git push origin develop
 
 clean:
 	@echo "🧹 Cleaning up Docker image and build cache..."
