@@ -5,7 +5,10 @@ on:
   # bypassed by pushing straight to develop without opening a PR.
   push:
     branches: [develop, main]
+  # PRs into develop run the checks. A promotion PR into main carries the tree
+  # those PRs already checked, so it runs none.
   pull_request:
+    branches: [develop]
   workflow_dispatch:
 
 permissions:
@@ -46,8 +49,8 @@ jobs:
       - name: Run unit tests
         run: npm run test:unit
 
-      # The only CI build for PRs into develop, Renovate's included;
-      # pr-visual-check.yml builds PRs into main.
+      # This build also runs on pushes to develop and main, which
+      # pr-visual-check.yml doesn't cover.
       - name: Build site
         run: npm run build:ci
         env:

@@ -58,7 +58,7 @@ For detailed architecture information, see:
 ### 4. **Visual Regression Against Committed Baselines**
 - No cloud service dependency (Percy, Chromatic, etc.)
 - Baselines committed in `tests/visual/visual-regression.spec.ts-snapshots/`
-- One workflow, `pr-visual-check.yml`, runs on PRs to `main` with `contents: read`; on failure it uploads the diffs as the `visual-diffs-pr-<n>` artifact, kept 30 days
+- One workflow, `pr-visual-check.yml`, runs on PRs to `develop` with `contents: read`; on failure it uploads the diffs as the `visual-diffs-pr-<n>` artifact, kept 30 days
 - See [Visual Regression Guide](../testing/visual-regression.md)
 
 ### 5. **Environment-Based Feature Gating**

@@ -318,13 +318,13 @@ npm run test:console
 
 ### 5. Commit and open a PR
 
-The repo workflow is `develop → main` via pull request. Push to `develop`, then open a PR to `main` so the change goes through CI checks before deploying to production.
+Work on a feature branch off `develop`. Push it, then open a PR to `develop`, which runs the CI checks; a promotion PR later carries the change to `main` and production.
 
 ```bash
 git add src/content/posts/2026-01-20-your-post/
 git commit -m "blog: Add new post about your topic"
-git push origin develop
-gh pr create --base main --head develop --title "blog: Add new post about your topic"
+git push -u origin HEAD
+gh pr create --base develop --title "blog: Add new post about your topic"
 ```
 
 ## Common Mistakes
@@ -370,4 +370,4 @@ See existing posts for examples of style and tone.
 - [ ] Post tested locally with `npm run dev`
 - [ ] No console errors
 - [ ] Links and images working
-- [ ] PR opened to main for review
+- [ ] PR opened to `develop` for review

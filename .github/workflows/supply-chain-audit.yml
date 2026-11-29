@@ -5,7 +5,10 @@ on:
   # can't reach a deploy branch without signature verification running.
   push:
     branches: [develop, main]
+  # PRs into develop run the checks. A promotion PR into main carries the tree
+  # those PRs already checked, so it runs none.
   pull_request:
+    branches: [develop]
   workflow_dispatch:
 
 permissions:

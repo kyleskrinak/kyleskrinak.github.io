@@ -12,7 +12,7 @@ This document defines the branching strategy and PR workflow for the kyleskrinak
 
 1. **Work directly on `develop`**: For solo development, commit and push directly to `develop`. This is the fastest workflow.
 2. **Feature branches are optional**: Use them only when you need isolation (experiments, long-running features, collaboration). Otherwise, they add overhead without benefit.
-3. **`main` is production**: Requires PR from `develop`. The PR runs build, config-validate, and visual-regression checks before merge.
+3. **`main` is production**: Requires PR from `develop`. The PR runs no checks, because each PR into `develop` already ran them on the same code.
 4. **Flow is linear**: `develop` → `main` (PR + release)
 5. **Never commit directly to `main`**: All changes to production flow through the PR process.
 
@@ -45,7 +45,7 @@ gh pr create --base main --head develop --title "Release: description"
 - ❌ Direct commits to `main`
 - ❌ Pushing directly to `main`
 - ❌ Merging to `main` without a PR
-- ❌ Skipping the PR's build/config-validate/visual-regression checks before merging
+- ❌ Merging a PR into `develop` before its checks pass
 
 **Why**: For solo development, feature branches add friction (create, merge, delete) without benefit. Work directly on `develop`, and gate production via PR to `main`.
 
@@ -108,11 +108,11 @@ Once `develop` is ready to ship:
 - **Head**: `develop`
 - **Title**: e.g., `Release: v1.2.0 — Add Cloudflare analytics`
 
-Opening the PR triggers the build, config-validate, and visual-regression checks (`pr-visual-check.yml`, `unit-tests.yml`, `supply-chain-audit.yml`). All must pass before merge.
+The promotion PR runs no checks: each PR into `develop` already ran `pr-visual-check.yml`, `unit-tests.yml`, and `supply-chain-audit.yml` on the same code.
 
 **PR Checklist (stricter for releases):**
 
-- [ ] CI checks pass (build, config-validate, visual regression).
+- [ ] CI checks passed on each PR into `develop` (build, config-validate, visual regression, unit tests, and signatures).
 - [ ] Changelog updated with all changes since last release.
 - [ ] Version number decided (semantic versioning: MAJOR.MINOR.PATCH).
 - [ ] Release notes prepared (copy from Changelog).
@@ -123,7 +123,7 @@ Opening the PR triggers the build, config-validate, and visual-regression checks
 
 ## Merge to Main & Tag Release
 
-Once approved and CI passes, merge via GitHub UI with **Create a merge commit** (squash or rebase breaks the fast-forward sync). Then tag:
+Once approved, merge via GitHub UI with **Create a merge commit** (squash or rebase breaks the fast-forward sync). Then tag:
 
 ```bash
 git checkout main
@@ -259,17 +259,16 @@ Set in AWS Systems Manager Parameter Store or AWS Secrets Manager:
 Enforce via GitHub:
 
 ### `develop`
-- Require CI to pass (GitHub Actions).
-- Optional: Require PR review (recommended to catch issues early in feature development).
+- Require the `Run unit tests`, `Verify npm package signatures`, and `Visual regression test` checks, with the branch up to date before merge.
+- Exempt admins, so the post-promotion sync can push directly.
+- Block force pushes and deletion.
 
 ### `main`
-- Require pull request review before merge (≥ 1 approval).
-- Require CI to pass (GitHub Actions + Docker build).
-- Require branches to be up to date before merge.
-- Restrict who can push (e.g., only maintainers).
-- Dismiss stale reviews on new commits.
+- Require a pull request, with no approvals and no status checks: the PRs into `develop` already ran the checks.
+- Apply the rules to admins.
+- Block force pushes and deletion.
 
-To configure: Repository → Settings → Branches → Add Rule for `main`.
+To configure: Repository → Settings → Branches → edit the rule for each branch.
 
 ## Rollback Strategy
 
@@ -357,7 +356,7 @@ Update before tagging a release.
 
 Before merging `develop` → `main`:
 
-- [ ] CI checks pass (build, config-validate, visual regression).
+- [ ] CI checks passed on each PR into `develop` (build, config-validate, visual regression, unit tests, and signatures).
 - [ ] All feature branches intended for this release are merged to `develop`.
 - [ ] Changelog.md updated with version, date, features, fixes, breaking changes.
 - [ ] Semantic version assigned (MAJOR.MINOR.PATCH).

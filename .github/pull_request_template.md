@@ -22,11 +22,11 @@ Brief summary of the changes in this PR.
 ### Testing & Validation
 
 - [ ] Local build succeeds: `npm run build`.
-- [ ] Visual regression tests pass: `npm run test:visual:docker` (automatically runs on PRs to main).
+- [ ] Visual regression tests pass: `npm run test:visual:docker` (automatically runs on PRs to develop).
 - [ ] No new broken links expected (run `npm run check:links` locally; nightly linkwatch will verify after merge).
 - [ ] Console errors checked (no JavaScript errors).
 - [ ] Local preview works: `npx astro preview` (if UI changes).
-- [ ] CI passes on this branch (GitHub Actions).
+- [ ] CI passes on the PR into `develop` (GitHub Actions).
 - [ ] Environment variables are correctly documented in `.env.example` (if new vars added).
 
 ### CI Environment
