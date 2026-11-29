@@ -17,8 +17,7 @@ This section covers deploying, maintaining, and troubleshooting the Astro blog i
 
 ### Quick Deploy
 ```bash
-# To production (AWS) — via PR: develop -> main
-git push origin develop
+# To production (AWS): once your PRs merge into develop, open the promotion PR
 gh pr create --base main --head develop
 ```
 

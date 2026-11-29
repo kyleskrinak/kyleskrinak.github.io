@@ -14,7 +14,7 @@ This document defines the branching strategy and PR workflow for the kyleskrinak
 2. **No direct pushes to `develop`**: The post-promotion sync is the only direct push. It fast-forwards `develop` to `main`'s promotion merge, which adds no code.
 3. **`main` is production**: Requires PR from `develop`. The PR runs no checks, because each PR into `develop` already ran them on the same code.
 4. **Flow is linear**: `develop` → `main` (PR + release)
-5. **Never commit directly to `main`**: All changes to production flow through the PR process.
+5. **Never commit directly to `main`**: Every change reaches `main` through a PR to `develop` and then a promotion PR, production fixes included.
 
 ## Standard Workflow
 
@@ -245,27 +245,31 @@ To configure: Repository → Settings → Branches → edit the rule for each br
 ### If a Feature on Develop is Broken
 
 1. Identify the problematic commit(s).
-2. Create a hotfix branch off `develop`:
+2. Create a fix branch off `develop`:
    ```bash
-   git checkout -b hotfix/revert-broken-feature develop
+   git checkout -b fix/revert-broken-feature develop
    ```
 3. Revert the commit:
    ```bash
    git revert <commit-hash>
-   git push -u origin hotfix/revert-broken-feature
+   git push -u origin fix/revert-broken-feature
    ```
 4. Open a PR to `develop`, merge, validate, then propagate the fix to `main` in the next release PR.
 
 ### If Production is Broken
 
-1. Create a hotfix branch off `main`:
+`main` takes only promotion PRs, so a production fix or rollback goes through `develop` and then straight to a promotion:
+
+1. Create a fix branch off `develop`, then fix the issue or revert the promotion that broke production:
    ```bash
-   git checkout -b hotfix/production-fix
-   # Fix the issue
-   git push -u origin hotfix/production-fix
+   git checkout -b fix/production-fix develop
+   # Fix the issue, or roll back a whole promotion:
+   git revert -m 1 <promotion-merge-commit>
+   git push -u origin fix/production-fix
    ```
-2. Open PR to `main`, validate, then merge.
-3. Tag and release. Sync `develop` from `main` afterward (see [Sync Branches After Release](#sync-branches-after-release)).
+2. Open a PR to `develop`, and merge it once the checks pass.
+3. Open a promotion PR from `develop` to `main` right away, and merge it with **Create a merge commit**. The production deploy runs on that merge.
+4. Sync `develop` afterward (see [Sync Branches After Release](#sync-branches-after-release)).
 
 ### Quick Feature Toggle (No Code Change)
 
@@ -342,11 +346,11 @@ Once complete, merge `develop` → `main`, tag, and deploy.
 
 A: **`develop`**: No. Every change reaches `develop` through a PR from a feature branch, so the checks run on it. The post-promotion sync is the only direct push, and it adds no code.
 
-**`main`**: No. All changes require PRs for audit, validation, and release control.
+**`main`**: No. `main` takes only promotion PRs from `develop`, production fixes included.
 
 ### Q: What if I need an urgent production fix?
 
-A: Create a `hotfix/` branch off `main`, fix, PR to `main`, validate quickly, merge. Tag and release. Then sync `develop` from `main`.
+A: Follow [If Production is Broken](#if-production-is-broken): a fix branch off `develop`, a PR to `develop`, then an immediate promotion PR and the sync.
 
 ### Q: Can I rebase instead of merge?
 
@@ -363,13 +367,10 @@ git push origin --delete feature/your-feature-name
 
 ### Q: What if develop and main diverge unexpectedly?
 
-A: Sync them after the release:
+A: The post-promotion sync stops with an `--ff-only` failure, which happens when `develop` gains commits after the promotion merge. Compare the two sides, then resolve the divergence by hand; [CLAUDE.md's Git Workflow](../../CLAUDE.md#git-workflow) treats it as a blocker:
 
 ```bash
-git checkout develop
-git pull origin develop
-git merge main
-git push origin develop
+git fetch origin
+git log --oneline origin/develop..origin/main   # commits on main that develop lacks
+git log --oneline origin/main..origin/develop   # commits on develop that main lacks
 ```
-
-This ensures they stay in lockstep for future releases and development.

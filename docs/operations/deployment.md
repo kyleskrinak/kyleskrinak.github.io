@@ -201,12 +201,7 @@ npm run preview
 
 ## Rollback
 
-To rollback to a previous version:
-
-1. Revert the commit on `main` branch
-2. Push to trigger redeployment
-3. CloudFront cache will be invalidated
-4. Changes live within minutes
+`main` takes only promotion PRs, so a rollback reverts the promotion through `develop`: `git revert -m 1 <promotion-merge-commit>` on a branch off `develop`, a PR to `develop`, and then a promotion PR. The deploy on that merge syncs S3 and invalidates the CloudFront cache, and the rollback goes live within minutes. [GitFlow: If Production is Broken](./gitflow.md#if-production-is-broken) lists the steps.
 
 ## Build Optimization
 
