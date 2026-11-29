@@ -201,12 +201,7 @@ npm run preview
 
 ## Rollback
 
-To rollback to a previous version:
-
-1. Revert the commit on `main` branch
-2. Push to trigger redeployment
-3. CloudFront cache will be invalidated
-4. Changes live within minutes
+`main` takes only promotion PRs, so a rollback reverts the promotion through `develop`: `git revert -m 1 <promotion-merge-commit>` on a branch off `develop`, a PR to `develop`, and then a promotion PR. The deploy on that merge syncs S3 and invalidates the CloudFront cache, and the rollback goes live within minutes. [GitFlow: If Production is Broken](./gitflow.md#if-production-is-broken) lists the steps.
 
 ## Build Optimization
 
@@ -221,11 +216,11 @@ Monitor in GitHub Actions logs.
 
 ## Automated Quality Gates
 
-PRs to `main` run visual regression tests as a gate. Additional quality checks run on scheduled intervals:
+PRs to `develop` run visual regression tests as a gate. Additional quality checks run on scheduled intervals:
 
 ### Visual Regression Testing
 
-**Workflow**: `pr-visual-check.yml` — runs on PRs targeting `main`.
+**Workflow**: `pr-visual-check.yml` — runs on PRs targeting `develop`.
 Compares against committed baselines in `tests/visual/visual-regression.spec.ts-snapshots/`, then runs the `seo` project against the same preview server. That second step covers machine-readable markup contracts a screenshot diff cannot see — robots directives, canonical URLs, and the representative h-card.
 On failure, diff artifacts are uploaded. To update baselines after an intentional visual change, run `npm run test:visual:baseline:docker` (matches CI's Ubuntu font rendering — a bare macOS baseline will fail this gate on font-height drift alone) and commit the updated snapshots.
 

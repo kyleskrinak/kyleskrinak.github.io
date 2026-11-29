@@ -84,7 +84,7 @@ npm run config:inspect   # Debug configuration values
 
 ## 🧪 Testing & Quality Assurance
 
-**PR Checks** (run on PRs to main):
+**PR Checks** (run on PRs to develop):
 
 - **Visual Regression Testing** - Playwright-based screenshot comparison with automated baseline management
 
@@ -107,7 +107,7 @@ Layered dependency hardening to limit exposure from compromised or malicious pac
 - **Renovate** (npm only) with a 7-day cooling-off on routine bumps and weekly lockfile maintenance; security alerts fast-tracked (requires the repo's Dependabot alerts to stay on, plus OSV as a second source for direct dependencies)
 - **`ignore-scripts=true`** — no package lifecycle scripts run on install
 - **`npm run audit:deps`** — local pre-install audit: lockfile diff, publish-age, dormant-revival detection, and signature verification with a GO / REVIEW / BLOCK verdict
-- **CI gates** — `npm audit signatures`, markdown and code lint, and the unit tests run on PRs and pushes to deploy branches
+- **CI gates** — `npm audit signatures`, markdown and code lint, and the unit tests run on PRs to develop and on pushes to develop and main
 - **SHA-pinned** Docker base image, `actions/checkout`, and `actions/setup-node`; other Actions locked to major-version tags; transitive CVEs pinned via npm `overrides`
 
 Full detail: **[Supply-Chain Security](./docs/operations/supply-chain.md)** · [Dependency Pins](./docs/operations/dependency-pins.md).
@@ -156,8 +156,8 @@ See [CHANGELOG.md](./CHANGELOG.md) "Jekyll → Astro Migration" section for Jeky
 
 Changes flow through two long-lived branches:
 
-1. **develop** — all new work lands here; runs CI checks on every push
-2. **main** — a PR from develop triggers build/config-validate/visual-regression checks, then on merge the production deploy to AWS S3 + CloudFront with CDN invalidation
+1. **develop** — all new work lands here through PRs, which run the build, config-validate, visual-regression, unit, and signature checks; the unit and signature checks run again on every push
+2. **main** — takes a promotion PR from develop, which runs no checks; each merge runs the production deploy to AWS S3 + CloudFront with CDN invalidation
 
 See [Deployment Guide](./docs/operations/deployment.md) for details.
 
