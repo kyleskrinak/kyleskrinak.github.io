@@ -92,7 +92,7 @@ export const ConfigRegistry = {
       PUBLIC_GOOGLE_SITE_VERIFICATION: { value: null, source: 'omitted', required: false }
     },
     'unit-tests': {
-      // Build check on every PR and on pushes to develop and main, the way upstream
+      // Build check on every PR into develop and on pushes to develop and main, the way upstream
       // AstroPaper's ci.yml builds every PR. Production settings, no analytics tokens:
       // the build only has to succeed, and nothing deploys from it.
       BUILD_ENV: { value: 'production', source: 'workflow', required: true },

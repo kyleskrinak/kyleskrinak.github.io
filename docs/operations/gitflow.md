@@ -4,50 +4,58 @@ This document defines the branching strategy and PR workflow for the kyleskrinak
 
 ## Branch Structure
 
-- **`develop`**: Main integration branch for active development. Work directly on this branch. Fast iteration, direct commits.
+- **`develop`**: Integration branch. Every change reaches it through a PR from a feature branch, and each PR runs the checks.
 - **`main`**: Production-ready code, always stable. Receives only validated releases from `develop` via PR. Deploys to kyle.skrinak.com via AWS S3 + CloudFront.
-- **Feature branches** (optional): Use only when you need work isolation (long-running features, experimental work, or when working with others). Otherwise, commit directly to `develop`.
+- **Feature branches**: Branch off `develop` for every change and open a PR to `develop`. Delete the branch, local and origin, once its PR merges.
 
 ## Key Rules
 
-1. **Work directly on `develop`**: For solo development, commit and push directly to `develop`. This is the fastest workflow.
-2. **Feature branches are optional**: Use them only when you need isolation (experiments, long-running features, collaboration). Otherwise, they add overhead without benefit.
-3. **`main` is production**: Requires PR from `develop`. The PR runs build, config-validate, and visual-regression checks before merge.
+1. **Every change goes through a PR to `develop`**: Work on a feature branch off `develop`, push it, and open a PR to `develop`, which runs the build, config-validate, visual-regression, unit, and signature checks. [CLAUDE.md's Git Workflow](../../CLAUDE.md#git-workflow) holds the rules that sessions follow.
+2. **No direct pushes to `develop`**: The post-promotion sync is the only direct push. It fast-forwards `develop` to `main`'s promotion merge, which adds no code.
+3. **`main` is production**: Requires PR from `develop`. The PR runs no checks, because each PR into `develop` already ran them on the same code.
 4. **Flow is linear**: `develop` → `main` (PR + release)
-5. **Never commit directly to `main`**: All changes to production flow through the PR process.
+5. **Never commit directly to `main`**: Every change reaches `main` through a PR to `develop` and then a promotion PR, production fixes included.
 
-## Standard Workflow (Direct to Develop)
+## Standard Workflow
 
-**Default workflow for solo development**:
+Every change follows these steps:
+
 ```bash
-# 1. Make sure you're on develop and up to date
-git checkout develop && git pull origin develop
+# 1. Start from an up-to-date develop
+git fetch origin
+git checkout develop && git pull --ff-only origin develop
 
-# 2. Make changes and commit
+# 2. Create a feature branch
+git checkout -b feature/sitemap-noindex
+
+# 3. Make changes and commit
 # ... edit files ...
 git add -A
 git commit -m "feat(sitemap): exclude noindex pages from sitemap"
 
-# 3. Push directly to develop
-git push origin develop
+# 4. Push the branch and open a PR to develop; the PR runs the checks
+git push -u origin HEAD
+gh pr create --base develop --title "feat(sitemap): exclude noindex pages from sitemap"
 
-# 4. When ready to release, create PR: develop → main
+# 5. After the PR merges, update develop and delete the branch, local and origin
+git checkout develop && git pull --ff-only origin develop
+git branch -d feature/sitemap-noindex
+git push origin --delete feature/sitemap-noindex
+
+# 6. When ready to release, open a promotion PR: develop → main
 gh pr create --base main --head develop --title "Release: description"
 ```
 
-**When to use feature branches instead**:
-- Long-running features that take days/weeks
-- Experimental work you might abandon
-- When you need to pause work and switch context
-- When collaborating with others on the same feature
+**Naming convention**: Use `feature/`, `fix/`, `chore/`, or `docs/` prefixes.
 
 **Anti-patterns (never)**:
 - ❌ Direct commits to `main`
 - ❌ Pushing directly to `main`
+- ❌ Pushing directly to `develop`, except for the post-promotion sync
 - ❌ Merging to `main` without a PR
-- ❌ Skipping the PR's build/config-validate/visual-regression checks before merging
+- ❌ Merging a PR into `develop` before its checks pass
 
-**Why**: For solo development, feature branches add friction (create, merge, delete) without benefit. Work directly on `develop`, and gate production via PR to `main`.
+**Why**: Each PR into `develop` runs the checks, so a promotion PR carries only checked code to `main`, and `main` needs no checks of its own.
 
 ## Before You Begin: Prerequisite State
 
@@ -62,44 +70,6 @@ echo "develop:" && git rev-parse origin/develop
 
 If `develop` is behind `main`, a sync is pending: run the sequence in [Sync Branches After Release](#sync-branches-after-release).
 
-## Optional: Feature Branch Workflow
-
-**Use this only when you need work isolation.** Otherwise, work directly on `develop`.
-
-### 1. Create a Feature Branch
-
-```bash
-git checkout develop
-git pull origin develop
-git checkout -b feature/your-feature-name
-```
-
-**Naming convention**: Use `feature/`, `fix/`, `chore/`, or `docs/` prefixes.
-
-### 2. Make Changes and Push
-
-```bash
-git add -A
-git commit -m "feat(analytics): add Cloudflare beacon with env gate"
-git push -u origin feature/your-feature-name
-```
-
-### 3. Merge Back to Develop
-
-```bash
-git checkout develop
-git pull origin develop
-git merge --no-ff feature/your-feature-name
-git push origin develop
-git branch -d feature/your-feature-name  # Delete local
-git push origin --delete feature/your-feature-name  # Delete remote
-```
-
-**Notes:**
-- Feature branches are temporary - delete after merge
-- No PR required for merging to `develop`
-- Use `--no-ff` to preserve merge commits
-
 ## Open PR: Develop → Main (Release PR)
 
 Once `develop` is ready to ship:
@@ -108,11 +78,11 @@ Once `develop` is ready to ship:
 - **Head**: `develop`
 - **Title**: e.g., `Release: v1.2.0 — Add Cloudflare analytics`
 
-Opening the PR triggers the build, config-validate, and visual-regression checks (`pr-visual-check.yml`, `unit-tests.yml`, `supply-chain-audit.yml`). All must pass before merge.
+The promotion PR runs no checks: each PR into `develop` already ran `pr-visual-check.yml`, `unit-tests.yml`, and `supply-chain-audit.yml` on the same code.
 
 **PR Checklist (stricter for releases):**
 
-- [ ] CI checks pass (build, config-validate, visual regression).
+- [ ] CI checks passed on each PR into `develop` (build, config-validate, visual regression, unit tests, and signatures).
 - [ ] Changelog updated with all changes since last release.
 - [ ] Version number decided (semantic versioning: MAJOR.MINOR.PATCH).
 - [ ] Release notes prepared (copy from Changelog).
@@ -123,7 +93,7 @@ Opening the PR triggers the build, config-validate, and visual-regression checks
 
 ## Merge to Main & Tag Release
 
-Once approved and CI passes, merge via GitHub UI with **Create a merge commit** (squash or rebase breaks the fast-forward sync). Then tag:
+Once approved, merge via GitHub UI with **Create a merge commit** (squash or rebase breaks the fast-forward sync). Then tag:
 
 ```bash
 git checkout main
@@ -259,44 +229,47 @@ Set in AWS Systems Manager Parameter Store or AWS Secrets Manager:
 Enforce via GitHub:
 
 ### `develop`
-- Require CI to pass (GitHub Actions).
-- Optional: Require PR review (recommended to catch issues early in feature development).
+- Require the `Run unit tests`, `Verify npm package signatures`, and `Visual regression test` checks, with the branch up to date before merge.
+- Exempt admins, so the post-promotion sync can push directly.
+- Block force pushes and deletion.
 
 ### `main`
-- Require pull request review before merge (≥ 1 approval).
-- Require CI to pass (GitHub Actions + Docker build).
-- Require branches to be up to date before merge.
-- Restrict who can push (e.g., only maintainers).
-- Dismiss stale reviews on new commits.
+- Require a pull request, with no approvals and no status checks: the PRs into `develop` already ran the checks.
+- Apply the rules to admins.
+- Block force pushes and deletion.
 
-To configure: Repository → Settings → Branches → Add Rule for `main`.
+To configure: Repository → Settings → Branches → edit the rule for each branch.
 
 ## Rollback Strategy
 
 ### If a Feature on Develop is Broken
 
 1. Identify the problematic commit(s).
-2. Create a hotfix branch off `develop`:
+2. Create a fix branch off `develop`:
    ```bash
-   git checkout -b hotfix/revert-broken-feature develop
+   git checkout -b fix/revert-broken-feature develop
    ```
 3. Revert the commit:
    ```bash
    git revert <commit-hash>
-   git push -u origin hotfix/revert-broken-feature
+   git push -u origin fix/revert-broken-feature
    ```
 4. Open a PR to `develop`, merge, validate, then propagate the fix to `main` in the next release PR.
 
 ### If Production is Broken
 
-1. Create a hotfix branch off `main`:
+`main` takes only promotion PRs, so a production fix or rollback goes through `develop` and then straight to a promotion:
+
+1. Create a fix branch off `develop`, then fix the issue or revert the promotion that broke production:
    ```bash
-   git checkout -b hotfix/production-fix
-   # Fix the issue
-   git push -u origin hotfix/production-fix
+   git checkout -b fix/production-fix develop
+   # Fix the issue, or roll back a whole promotion:
+   git revert -m 1 <promotion-merge-commit>
+   git push -u origin fix/production-fix
    ```
-2. Open PR to `main`, validate, then merge.
-3. Tag and release. Sync `develop` from `main` afterward (see [Sync Branches After Release](#sync-branches-after-release)).
+2. Open a PR to `develop`, and merge it once the checks pass.
+3. Open a promotion PR from `develop` to `main` right away, and merge it with **Create a merge commit**. The production deploy runs on that merge.
+4. Sync `develop` afterward (see [Sync Branches After Release](#sync-branches-after-release)).
 
 ### Quick Feature Toggle (No Code Change)
 
@@ -357,7 +330,7 @@ Update before tagging a release.
 
 Before merging `develop` → `main`:
 
-- [ ] CI checks pass (build, config-validate, visual regression).
+- [ ] CI checks passed on each PR into `develop` (build, config-validate, visual regression, unit tests, and signatures).
 - [ ] All feature branches intended for this release are merged to `develop`.
 - [ ] Changelog.md updated with version, date, features, fixes, breaking changes.
 - [ ] Semantic version assigned (MAJOR.MINOR.PATCH).
@@ -371,13 +344,13 @@ Once complete, merge `develop` → `main`, tag, and deploy.
 
 ### Q: Can I commit directly to `develop` or `main`?
 
-A: **`develop`**: Yes. Direct commits and pushes are allowed for fast iteration. Use feature branches + direct merge, or push directly.
+A: **`develop`**: No. Every change reaches `develop` through a PR from a feature branch, so the checks run on it. The post-promotion sync is the only direct push, and it adds no code.
 
-**`main`**: No. All changes require PRs for audit, validation, and release control.
+**`main`**: No. `main` takes only promotion PRs from `develop`, production fixes included.
 
 ### Q: What if I need an urgent production fix?
 
-A: Create a `hotfix/` branch off `main`, fix, PR to `main`, validate quickly, merge. Tag and release. Then sync `develop` from `main`.
+A: Follow [If Production is Broken](#if-production-is-broken): a fix branch off `develop`, a PR to `develop`, then an immediate promotion PR and the sync.
 
 ### Q: Can I rebase instead of merge?
 
@@ -394,13 +367,10 @@ git push origin --delete feature/your-feature-name
 
 ### Q: What if develop and main diverge unexpectedly?
 
-A: Sync them after the release:
+A: The post-promotion sync stops with an `--ff-only` failure, which happens when `develop` gains commits after the promotion merge. Compare the two sides, then resolve the divergence by hand; [CLAUDE.md's Git Workflow](../../CLAUDE.md#git-workflow) treats it as a blocker:
 
 ```bash
-git checkout develop
-git pull origin develop
-git merge main
-git push origin develop
+git fetch origin
+git log --oneline origin/develop..origin/main   # commits on main that develop lacks
+git log --oneline origin/main..origin/develop   # commits on develop that main lacks
 ```
-
-This ensures they stay in lockstep for future releases and development.
