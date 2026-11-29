@@ -6,8 +6,8 @@ This section covers testing strategies, test runs, and quality validation for th
 
 ### Visual Regression Testing
 - **[Visual Regression Guide](./visual-regression.md)** - Playwright visual tests with committed baselines
-- Run with: `npm run test:visual` (local) or automatic on PRs to `main` (`pr-visual-check.yml`)
-- Status: ✅ **Active** (July 2026) - committed baselines, CI gate on PRs to main
+- Run with: `npm run test:visual:docker` (local) or automatic on PRs to `develop` (`pr-visual-check.yml`)
+- Status: ✅ **Active** (July 2026) - committed baselines, CI gate on PRs to develop
 - Tests 8+ key pages across multiple viewports (mobile, tablet, desktop) to catch unexpected visual changes
 
 ### Console Error Testing
@@ -46,7 +46,7 @@ This section covers testing strategies, test runs, and quality validation for th
 
 ### Performance Testing
 - **Lighthouse Reports** - Performance auditing (reports saved to `lighthouse-reports/` directory, gitignored)
-- Generate reports: Run Lighthouse against production (`kyle.skrinak.com`) — the GitHub Pages fallback normally serves a redirect stub, not the real site
+- Generate reports: Run Lighthouse against production (`kyle.skrinak.com`), not `kyleskrinak.github.io`, which serves only a redirect stub
 - View historical trends in local `lighthouse-reports/` directory after running audits
 
 ## Test Results
@@ -57,7 +57,7 @@ This section covers testing strategies, test runs, and quality validation for th
 
 ```bash
 # Individual test suites (local development)
-npm run test:visual          # Visual regression
+npm run test:visual:docker   # Visual regression
 npm run test:console         # Console errors
 npm run test:seo             # SEO meta tags & sitemap
 npm run test:links           # Link validation

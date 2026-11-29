@@ -1,6 +1,6 @@
 # Visual Regression Testing
 
-Playwright-based visual regression tests to catch unintended changes in layout, styling, and responsive design across different environments (local, production, and the GitHub Pages disaster-recovery fallback).
+Playwright-based visual regression tests to catch unintended changes in layout, styling, and responsive design across different environments (local and production).
 
 ## Quick Start
 
@@ -12,13 +12,14 @@ This generates reference screenshots in `tests/visual/visual-regression.spec.ts-
 
 ### 2. Run Tests Against Local Dev
 ```bash
-npm run test:visual
+npm run test:visual:docker
 ```
-Compares current rendering against baselines. The preview server starts automatically on
-port 4322. This calls Playwright directly, so it does **not** carry the preview-server
-guard described in [Troubleshooting](#a-preview-server-is-live-on-port-n-which-blocks-this-run)
-— if a stray `astro preview` is running, this command reports a 180s `webServer` timeout
-instead of the real cause.
+Compares current rendering against baselines inside a container that matches CI's Ubuntu
+runner. The bare `npm run test:visual` starts the preview server on port 4322 and renders
+with the host's fonts, so on macOS it reports diffs that aren't regressions. It also calls
+Playwright directly, so it does **not** carry the preview-server guard described in
+[Troubleshooting](#a-preview-server-is-live-on-port-n-which-blocks-this-run) — if a stray
+`astro preview` is running, it reports a 180s `webServer` timeout instead of the real cause.
 
 ### 3. Verify Production After Launch
 ```bash
@@ -29,7 +30,7 @@ Tests against production URL. Should match baselines.
 ## Available Commands
 
 ```bash
-# Local dev (auto-starts dev server)
+# Local, host fonts (macOS shows false diffs; use test:visual:docker)
 npm run test:visual
 
 # Create/update baselines matching CI's Ubuntu font rendering (use this to commit)
@@ -49,7 +50,7 @@ npm run test:production -- --project=visual-*
 npm run test:visual:report
 
 # Or use the shell script directly
-./scripts/visual-test.sh local              # Local dev
+./scripts/visual-test.sh local              # Local, host fonts (macOS shows false diffs; use docker)
 ./scripts/visual-test.sh production         # Production
 ./scripts/visual-test.sh baseline           # Create baselines from this host (fast iteration only; needs ALLOW_NATIVE_BASELINE=1 off Linux)
 ./scripts/visual-test.sh docker             # Test in a container matching CI's OS/fonts
@@ -89,7 +90,7 @@ npm run test:visual:report
 npm run test:visual:baseline:docker
 
 # 2. Verify all local tests pass
-npm run test:visual
+npm run test:visual:docker
 
 # 3. Review HTML report
 npm run test:visual:report
@@ -184,7 +185,7 @@ tests/visual/visual-regression.spec.ts-snapshots/  # Committed to repo
 ```
 
 **Baseline Workflow:**
-- **`pr-visual-check.yml`** gates PRs to `main` by comparing against committed baselines
+- **`pr-visual-check.yml`** gates PRs to `develop` by comparing against committed baselines
 - **Updating baselines for commit**: run `npm run test:visual:baseline:docker` (runs the official `mcr.microsoft.com/playwright:v<version>-noble` image, version-matched to the installed `@playwright/test`, matching CI's Ubuntu font rendering), then commit the updated PNGs
 - **Quick local iteration** (not for commit): `ALLOW_NATIVE_BASELINE=1 npm run test:visual:baseline` regenerates from macOS rendering — fine for eyeballing a change locally, but don't commit the result or CI will fail on text-rendering differences. Without the env var the run refuses. The guard is not the npm script: `tests/global-snapshot-guard.ts` reads Playwright's own parsed mode as `globalSetup`, so `npm run test:visual -- --update-snapshots` and every spelling of `npx playwright test -u` are refused alike on a non-Linux host. Only the overwriting modes (`all`, `changed`) are refused by mode; `missing` is the default for ordinary runs and refusing it would block local testing. It can still create a baseline for a new or renamed test, so `tests/global-snapshot-teardown.ts` deletes any snapshot the run created and fails the run -- the emptied `-snapshots` directory goes too, while any directory still holding committed baselines is left alone. The one way to overwrite committed baselines from macOS is a deliberate `ALLOW_NATIVE_BASELINE=1`.
 
@@ -233,7 +234,7 @@ await page.goto('/?lang=fr'); // French
 
 ## CI/CD Integration
 
-Visual regression runs automatically via `.github/workflows/pr-visual-check.yml` on every PR targeting `main`. The workflow builds the site with production settings, installs Chromium and WebKit, runs `npm run test:visual` against committed baselines, and uploads diff artifacts on failure.
+Visual regression runs automatically via `.github/workflows/pr-visual-check.yml` on every PR targeting `develop`. The workflow builds the site with production settings, installs Chromium and WebKit, runs `npm run test:visual` against committed baselines, and uploads diff artifacts on failure.
 
 ## Troubleshooting
 
@@ -315,10 +316,10 @@ scripts/visual-test.sh (helper script)
 
 ## Tips for Success
 
-1. **Baselines committed to repo** — update with `npm run test:visual:baseline:docker` (matches CI's Ubuntu font rendering) and commit the PNGs; `pr-visual-check.yml` gates PRs to main against them
+1. **Baselines committed to repo** — update with `npm run test:visual:baseline:docker` (matches CI's Ubuntu font rendering) and commit the PNGs; `pr-visual-check.yml` gates PRs to develop against them
 2. **Review diffs carefully** before accepting failures as baselines
 3. **Run before pushing** to catch regressions early
-4. **Test before launch** (local → production); reserve the GitHub Pages fallback for disaster-recovery drills, not routine pre-launch checks
+4. **Test before launch** (local → production)
 5. **Keep tests updated** when intentionally changing design
 
 ## Resources

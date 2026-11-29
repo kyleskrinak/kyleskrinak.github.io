@@ -78,7 +78,7 @@ if docker build -t "$IMAGE_NAME" .; then
     echo "✅ Docker build successful!"
     echo ""
     echo "Next steps:"
-    echo "  - Push:  git push origin develop"
+    echo "  - Push:  git push -u origin HEAD (a feature branch), then open a PR to develop"
     echo "  - Clean: docker rmi $IMAGE_NAME"
 else
     echo ""

@@ -77,10 +77,10 @@ What it does (`scripts/audit-deps.mjs`):
 
 ## CI gates
 
-Both run on pull requests **and** on direct pushes to `develop`/`main` (so a change can't reach a deploy branch without the gate), plus `workflow_dispatch`:
+Both run on pull requests into `develop` **and** on direct pushes to `develop`/`main` (so a change can't reach a deploy branch without the gate), plus `workflow_dispatch`:
 
-- **`supply-chain-audit.yml`** — `npm ci --ignore-scripts` then `npm audit signatures`. Runs on all PRs and all pushes to `develop`/`main`. Transient registry errors are retried (3 attempts with backoff); tamper indicators and unrecognized errors fail closed immediately. On sustained failure (registry outage or repeated attempt timeouts) the signature step is skipped with a warning — outage alone is not treated as a supply-chain signal.
-- **`unit-tests.yml`** — `npm ci --ignore-scripts`, then `npm run lint:md`, `npm run lint`, `npm run format:check`, `npm run test:unit` (every suite in `tests/unit/`, the `audit-deps.mjs` helper's included), and `npm run build:ci`. Runs on all PRs and all pushes to `develop`/`main`, so every Renovate PR into `develop` gets a build; `pr-visual-check.yml` builds only PRs into `main`.
+- **`supply-chain-audit.yml`** — `npm ci --ignore-scripts` then `npm audit signatures`. Runs on PRs to `develop` and on all pushes to `develop`/`main`. Transient registry errors are retried (3 attempts with backoff); tamper indicators and unrecognized errors fail closed immediately. On sustained failure (registry outage or repeated attempt timeouts) the signature step is skipped with a warning — outage alone is not treated as a supply-chain signal.
+- **`unit-tests.yml`** — `npm ci --ignore-scripts`, then `npm run lint:md`, `npm run lint`, `npm run format:check`, `npm run test:unit` (every suite in `tests/unit/`, the `audit-deps.mjs` helper's included), and `npm run build:ci`. Runs on PRs to `develop` and on all pushes to `develop`/`main`; `pr-visual-check.yml` builds the same PRs.
 
 ## Manually pinned (NOT managed by Renovate)
 
