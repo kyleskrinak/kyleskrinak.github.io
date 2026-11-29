@@ -4,50 +4,58 @@ This document defines the branching strategy and PR workflow for the kyleskrinak
 
 ## Branch Structure
 
-- **`develop`**: Main integration branch for active development. Work directly on this branch. Fast iteration, direct commits.
+- **`develop`**: Integration branch. Every change reaches it through a PR from a feature branch, and each PR runs the checks.
 - **`main`**: Production-ready code, always stable. Receives only validated releases from `develop` via PR. Deploys to kyle.skrinak.com via AWS S3 + CloudFront.
-- **Feature branches** (optional): Use only when you need work isolation (long-running features, experimental work, or when working with others). Otherwise, commit directly to `develop`.
+- **Feature branches**: Branch off `develop` for every change and open a PR to `develop`. Delete the branch, local and origin, once its PR merges.
 
 ## Key Rules
 
-1. **Work directly on `develop`**: For solo development, commit and push directly to `develop`. This is the fastest workflow.
-2. **Feature branches are optional**: Use them only when you need isolation (experiments, long-running features, collaboration). Otherwise, they add overhead without benefit.
+1. **Every change goes through a PR to `develop`**: Work on a feature branch off `develop`, push it, and open a PR to `develop`, which runs the build, config-validate, visual-regression, unit, and signature checks. [CLAUDE.md's Git Workflow](../../CLAUDE.md#git-workflow) holds the rules that sessions follow.
+2. **No direct pushes to `develop`**: The post-promotion sync is the only direct push. It fast-forwards `develop` to `main`'s promotion merge, which adds no code.
 3. **`main` is production**: Requires PR from `develop`. The PR runs no checks, because each PR into `develop` already ran them on the same code.
 4. **Flow is linear**: `develop` → `main` (PR + release)
 5. **Never commit directly to `main`**: All changes to production flow through the PR process.
 
-## Standard Workflow (Direct to Develop)
+## Standard Workflow
 
-**Default workflow for solo development**:
+Every change follows these steps:
+
 ```bash
-# 1. Make sure you're on develop and up to date
-git checkout develop && git pull origin develop
+# 1. Start from an up-to-date develop
+git fetch origin
+git checkout develop && git pull --ff-only origin develop
 
-# 2. Make changes and commit
+# 2. Create a feature branch
+git checkout -b feature/sitemap-noindex
+
+# 3. Make changes and commit
 # ... edit files ...
 git add -A
 git commit -m "feat(sitemap): exclude noindex pages from sitemap"
 
-# 3. Push directly to develop
-git push origin develop
+# 4. Push the branch and open a PR to develop; the PR runs the checks
+git push -u origin HEAD
+gh pr create --base develop --title "feat(sitemap): exclude noindex pages from sitemap"
 
-# 4. When ready to release, create PR: develop → main
+# 5. After the PR merges, update develop and delete the branch, local and origin
+git checkout develop && git pull --ff-only origin develop
+git branch -d feature/sitemap-noindex
+git push origin --delete feature/sitemap-noindex
+
+# 6. When ready to release, open a promotion PR: develop → main
 gh pr create --base main --head develop --title "Release: description"
 ```
 
-**When to use feature branches instead**:
-- Long-running features that take days/weeks
-- Experimental work you might abandon
-- When you need to pause work and switch context
-- When collaborating with others on the same feature
+**Naming convention**: Use `feature/`, `fix/`, `chore/`, or `docs/` prefixes.
 
 **Anti-patterns (never)**:
 - ❌ Direct commits to `main`
 - ❌ Pushing directly to `main`
+- ❌ Pushing directly to `develop`, except for the post-promotion sync
 - ❌ Merging to `main` without a PR
 - ❌ Merging a PR into `develop` before its checks pass
 
-**Why**: For solo development, feature branches add friction (create, merge, delete) without benefit. Work directly on `develop`, and gate production via PR to `main`.
+**Why**: Each PR into `develop` runs the checks, so a promotion PR carries only checked code to `main`, and `main` needs no checks of its own.
 
 ## Before You Begin: Prerequisite State
 
@@ -61,44 +69,6 @@ echo "develop:" && git rev-parse origin/develop
 ```
 
 If `develop` is behind `main`, a sync is pending: run the sequence in [Sync Branches After Release](#sync-branches-after-release).
-
-## Optional: Feature Branch Workflow
-
-**Use this only when you need work isolation.** Otherwise, work directly on `develop`.
-
-### 1. Create a Feature Branch
-
-```bash
-git checkout develop
-git pull origin develop
-git checkout -b feature/your-feature-name
-```
-
-**Naming convention**: Use `feature/`, `fix/`, `chore/`, or `docs/` prefixes.
-
-### 2. Make Changes and Push
-
-```bash
-git add -A
-git commit -m "feat(analytics): add Cloudflare beacon with env gate"
-git push -u origin feature/your-feature-name
-```
-
-### 3. Merge Back to Develop
-
-```bash
-git checkout develop
-git pull origin develop
-git merge --no-ff feature/your-feature-name
-git push origin develop
-git branch -d feature/your-feature-name  # Delete local
-git push origin --delete feature/your-feature-name  # Delete remote
-```
-
-**Notes:**
-- Feature branches are temporary - delete after merge
-- No PR required for merging to `develop`
-- Use `--no-ff` to preserve merge commits
 
 ## Open PR: Develop → Main (Release PR)
 
@@ -370,7 +340,7 @@ Once complete, merge `develop` → `main`, tag, and deploy.
 
 ### Q: Can I commit directly to `develop` or `main`?
 
-A: **`develop`**: Yes. Direct commits and pushes are allowed for fast iteration. Use feature branches + direct merge, or push directly.
+A: **`develop`**: No. Every change reaches `develop` through a PR from a feature branch, so the checks run on it. The post-promotion sync is the only direct push, and it adds no code.
 
 **`main`**: No. All changes require PRs for audit, validation, and release control.
 
