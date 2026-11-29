@@ -318,9 +318,10 @@ npm run test:console
 
 ### 5. Commit and open a PR
 
-Work on a feature branch off `develop`. Push it, then open a PR to `develop`, which runs the CI checks; a promotion PR later carries the change to `main` and production.
+Create a feature branch off `develop`; `git switch -c` keeps your uncommitted post files. Push it, then open a PR to `develop`, which runs the CI checks; a promotion PR later carries the change to `main` and production.
 
 ```bash
+git switch -c blog/your-post
 git add src/content/posts/2026-01-20-your-post/
 git commit -m "blog: Add new post about your topic"
 git push -u origin HEAD
