@@ -16,7 +16,7 @@ Key features include:
 - Visual regression testing
 - Pagefind search
 - Local resume variant generation
-- Production deployment with a GitHub Pages disaster-recovery fallback
+- Production deployment to AWS S3 and CloudFront, plus a GitHub Pages redirect for old github.io links
 
 ## Architecture Overview
 

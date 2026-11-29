@@ -46,7 +46,7 @@ This section covers testing strategies, test runs, and quality validation for th
 
 ### Performance Testing
 - **Lighthouse Reports** - Performance auditing (reports saved to `lighthouse-reports/` directory, gitignored)
-- Generate reports: Run Lighthouse against production (`kyle.skrinak.com`) — the GitHub Pages fallback normally serves a redirect stub, not the real site
+- Generate reports: Run Lighthouse against production (`kyle.skrinak.com`), not `kyleskrinak.github.io`, which serves only a redirect stub
 - View historical trends in local `lighthouse-reports/` directory after running audits
 
 ## Test Results
