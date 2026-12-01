@@ -6,7 +6,7 @@ This project has two distinct build commands, each serving different purposes:
 
 ### `npm run build` - Local Development Build
 **Purpose**: Full local build with asset optimization
-**Includes**: 
+**Includes**:
 - Image convention, resume, and directive lint checks
 - Type checking (`astro check`)
 - Astro compilation
@@ -18,7 +18,7 @@ This project has two distinct build commands, each serving different purposes:
 npm run build
 ```
 
-**Output**: Complete site in `dist/`, with the search index in `dist/pagefind/` and a copy in `public/pagefind/` (gitignored)
+**Output**: Complete site in `dist/`, with the search index in `dist/pagefind/` and a copy in `public/pagefind/`, which `.gitignore` lists
 
 ### `npm run build:ci` - CI/Production Build
 **Purpose**: Minimal build for CI pipelines (production deployment)
@@ -77,7 +77,7 @@ The project uses a centralized configuration registry (`config/registry.mjs`) to
 ```bash
 npm run config:generate  # Generate environment-configuration.md from registry
 npm run config:validate  # Validate config consistency across all sources
-npm run config:inspect   # Debug configuration values (interactive)
+npm run config:inspect   # Print the configuration values
 ```
 
 ### Validation Coverage
@@ -90,14 +90,14 @@ The validator (`npm run config:validate`) enforces consistency across:
 - Generated documentation ↔ Registry
 - Hardcoded fallback values ↔ Registry
 
-**CI Enforcement**: Validation runs in all deployment workflows. Configuration drift prevents merging/deploying.
+**CI Enforcement**: `pr-visual-check.yml` and `production-deploy.yml` run the validator. Drift fails the `Visual regression test` check, which `develop` requires, and stops a deploy.
 
 ### When to Update Configuration
 
 1. Change value in `config/registry.mjs`
 2. Run `npm run config:generate` to update docs
 3. Run `npm run config:validate` to verify consistency
-4. Update workflows if needed
+4. Update each workflow that reads a value you changed
 5. Commit all changes together
 
 See `docs/operations/environment-configuration.md` for complete registry documentation.
@@ -107,10 +107,10 @@ See `docs/operations/environment-configuration.md` for complete registry documen
 ## Deployment Specific
 
 ### AWS S3 + CloudFront (Production)
-- Uses `main` branch  
+- Deploys from `main`
 - Builds with `build:ci` (no copy step)
-- S3 sync includes entire `dist/` directory (including `dist/pagefind/`)
-- Search assets served from S3 automatically ✅
+- The S3 sync uploads the whole `dist/` directory, `dist/pagefind/` included
+- S3 serves the search assets ✅
 
 ---
 
@@ -122,17 +122,14 @@ The site integrates Cloudflare Web Analytics for privacy-friendly, lightweight t
 
 **Configuration**:
 
-- **Token**: Set via environment variable `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`.
-- **Loading**: Beacon loads only when `import.meta.env.PROD === true` and the token is present.
-- **Privacy**: No cookies; minimal data collection. Update privacy page to disclose usage.
+- **Token**: The build reads it from `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`.
+- **Loading**: The beacon loads only when `import.meta.env.PROD === true` and the token is present.
+- **Privacy**: No cookies; minimal data collection.
 
 **Setup**:
 
 1. Create a Cloudflare Web Analytics site and copy the beacon token.
-2. Set the token in your CI environment (GitHub Actions / AWS):
-   ```bash
-   PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=cfb_xxxxx
-   ```
+2. Store the token in the `CLOUDFLARE_TOKEN_PROD` repo secret. `production-deploy.yml` passes it to the build as `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`.
 3. Build and deploy; beacon loads automatically in production.
 
 **Validation**:
@@ -146,24 +143,27 @@ The site integrates Cloudflare Web Analytics for privacy-friendly, lightweight t
 
 ### setup-node-build
 
-Centralizes Node.js setup across all workflows to ensure consistency.
+Centralizes the Node.js setup for the seven workflows below.
 
 **Location**: `.github/actions/setup-node-build/action.yml`
 
 **Configuration**:
-- Node.js version: 24
+- Node.js version: the action's `node-version` setting
 - npm caching: enabled
-- Dependency installation: handled by separate `npm ci` steps in each workflow
+- Dependency installation: each workflow runs its own `npm ci` step
 
-**Used by**:
-- `production-deploy.yml`
+**Workflows that use it**:
 - `linkwatch.yml`
+- `notion-migrate.yml`
 - `pr-visual-check.yml`
+- `production-deploy.yml`
+- `supply-chain-audit.yml`
+- `unit-tests.yml`
+- `weightwatch.yml`
 
 **Benefits**:
-- DRY principle: single source of truth for Node setup
-- Consistent environment across all workflows
-- Easier to update Node version (change once, applies everywhere)
+- One setup step and one `node-version` setting for the seven workflows above
+- A Node.js update changes that setting once for all seven; [Maintenance Guide: Quarterly](./maintenance.md#quarterly) lists the other places that set the version
 
 ---
 
@@ -172,8 +172,8 @@ Centralizes Node.js setup across all workflows to ensure consistency.
 ### Location references in registry.mjs
 
 The `location` field in registry entries specifies files (e.g., `astro.config.ts`)
-without line numbers. Line numbers were intentionally omitted because they drift
-after refactors and become misleading. The gating expression validation in
+without line numbers, because line numbers drift after refactors and become
+misleading. The gating expression validation in
 `config/validate.mjs` ensures correctness — file-level locations provide
 orientation without the maintenance burden of tracking line numbers.
 

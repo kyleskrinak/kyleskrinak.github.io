@@ -1,24 +1,23 @@
 # Environment Configuration Reference
 
-> **⚠️ AUTO-GENERATED** from `config/registry.mjs`
-> Do not edit manually - run `npm run config:generate`
+> **⚠️** `npm run config:generate` writes this file from `config/registry.mjs`. Don't edit it by hand.
 
 ## Environment Variable Matrix
 
-| Variable | local-develop | pr-visual-check | unit-tests | main-aws |
+| Variable | local-develop | pr-visual-check | unit-tests | production-deploy |
 |----------|----------|----------|----------|----------|
 | `BUILD_ENV` | `production` | `production` ✓ | `production` ✓ | `production` ✓ |
 | `SITE_URL` | (fallback: `https://kyle.skrinak.com/`) | `https://kyle.skrinak.com/` ✓ | `https://kyle.skrinak.com/` ✓ | `https://kyle.skrinak.com/` ✓ |
 | `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN` | (omitted) | (omitted) | (omitted) | `required` ✓ |
-| `PUBLIC_GOOGLE_SITE_VERIFICATION` | (omitted) | (omitted) | (omitted) | `required` ✓ |
+| `PUBLIC_GOOGLE_SITE_VERIFICATION` | (omitted) | (omitted) | (omitted) | (omitted) |
 
-✓ = Required | (fallback: ...) = Effective value from code fallback logic, not an explicitly set env var
+✓ = Required | (fallback: ...) = the value the code's fallback logic supplies when no env var sets one
 
 ## Build Flags
 
-Astro build flags set automatically by the framework (not configurable via workflow env vars):
+Astro sets these build flags itself; workflow env vars can't change them:
 
-| Flag | local-develop | pr-visual-check | unit-tests | main-aws |
+| Flag | local-develop | pr-visual-check | unit-tests | production-deploy |
 |------|----------|----------|----------|----------|
 | `import.meta.env.PROD` | `false` | `true` | `true` | `true` |
 
@@ -45,12 +44,12 @@ Astro build flags set automatically by the framework (not configurable via workf
 - Location: src/components/CloudflareBeacon.astro
 - Test policy: Skip on local URLs to avoid prod-build setup
 
-### Google Site Verification
+**Key:** `import.meta.env.PROD` gates analytics, not the hostname.
+
+## Google Site Verification
 - Gating: `userConfig.site.googleVerification || PUBLIC_GOOGLE_SITE_VERIFICATION`
 - Location: src/config.ts
-- Test policy: Not tested separately; only main-aws sets the variable
-
-**Key:** Analytics gating based on `import.meta.env.PROD`, NOT hostname.
+- Test policy: No separate test; no workflow sets the variable
 
 ## Deployment Infrastructure
 
@@ -58,9 +57,9 @@ Astro build flags set automatically by the framework (not configurable via workf
 - Platform: AWS S3 + CloudFront
 - Mechanism: OIDC authentication + AWS CLI
 - Variables (GitHub repository vars):
-  - `AWS_ACCOUNT_ID`: github-var (used in .github/workflows/production-deploy.yml)
-  - `AWS_DEPLOY_ROLE`: github-var (used in .github/workflows/production-deploy.yml)
-  - `AWS_REGION`: github-var (used in .github/workflows/production-deploy.yml)
-  - `AWS_S3_BUCKET`: github-var (used in .github/workflows/production-deploy.yml)
-  - `AWS_CLOUDFRONT_DISTRIBUTION_ID`: github-var (used in .github/workflows/production-deploy.yml)
+  - `AWS_ACCOUNT_ID`: github-var (.github/workflows/production-deploy.yml reads it)
+  - `AWS_DEPLOY_ROLE`: github-var (.github/workflows/production-deploy.yml reads it)
+  - `AWS_REGION`: github-var (.github/workflows/production-deploy.yml reads it)
+  - `AWS_S3_BUCKET`: github-var (.github/workflows/production-deploy.yml reads it)
+  - `AWS_CLOUDFRONT_DISTRIBUTION_ID`: github-var (.github/workflows/production-deploy.yml reads it)
 

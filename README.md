@@ -1,6 +1,6 @@
 # Kyle Skrinak's Blog
 
-A modern, fast, and accessible blog built with Astro. Migrated from Jekyll with improved performance and features.
+A modern, fast, and accessible blog that runs on Astro. It moved from Jekyll for better performance and features.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
 ![Astro](https://img.shields.io/badge/Astro-purple?style=for-the-badge&logo=astro&logoColor=white)
@@ -15,26 +15,26 @@ A modern, fast, and accessible blog built with Astro. Migrated from Jekyll with 
 - ⚡ **Fast by default** - Static HTML, no server runtime
 - 🎨 **Responsive** - Works on all devices
 - 🌙 **Dark mode** - Light and dark theme toggle
-- 🔍 **Full-text search** - Powered by Pagefind
-- ♿ **Accessible** - Audited with Lighthouse in light and dark themes
-- 📱 **Mobile-first** - Perfect on phones, tablets, desktops
-- 📊 **SEO-friendly** - Sitemaps, RSS feeds, canonical URLs
+- 🔍 **Full-text search** - through Pagefind
+- ♿ **Accessible** - Lighthouse audits in light and dark themes
+- 📱 **Mobile-first** - Perfect on phones, tablets, and desktops
+- 📊 **SEO-friendly** - Sitemaps, RSS feeds, and canonical URLs
 - 🎯 **TypeScript** - Type-safe markdown and configuration
 
 ## 📚 Documentation
 
-All project documentation is organized in the `/docs` directory. Start here:
+The `/docs` directory holds all project documentation. Start here:
 
 **👀 [Documentation Hub](./docs/index.md)** - Navigation and overview
 
 ### By Role:
 
-| Role                         | Start Here                                                                                                  |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 👨‍💻 **Developer**             | [Getting Started](./docs/getting-started/)                                                                  |
-| 🚀 **DevOps**                | [Operations & Deployment](./docs/operations/)                                                               |
-| 📖 **Understanding Project** | [Migration History](./CHANGELOG.md) - Jekyll → Astro migration summary (planning docs archived post-launch) |
-| 🧪 **QA/Testing**            | [Testing Guide](./docs/testing/)                                                                            |
+| Role                         | Start Here                                                             |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| 👨‍💻 **Developer**             | [Getting Started](./docs/getting-started/)                             |
+| 🚀 **DevOps**                | [Operations & Deployment](./docs/operations/)                          |
+| 📖 **Understanding Project** | [Migration History](./CHANGELOG.md) - Jekyll → Astro migration summary |
+| 🧪 **QA/Testing**            | [Testing Guide](./docs/testing/)                                       |
 
 ### Quick Links:
 
@@ -44,13 +44,16 @@ All project documentation is organized in the `/docs` directory. Start here:
 - [Special Features](./docs/features/special-implementations.md) - Custom implementations
 - [Resume Source and Data Flow](./docs/features/resume-source.md) - Which resume frontmatter field populates which output
 - [Resume Variants](./docs/features/resume-variants.md) - Tailor a one-page resume PDF for a specific job role
-- [Migration History](./CHANGELOG.md) - Jekyll → Astro migration summary (planning docs archived post-launch)
+- [Migration History](./CHANGELOG.md) - Jekyll → Astro migration summary
 
 ## 🚀 Quick Start
 
 ```bash
-# Install dependencies
-npm install
+# Install dependencies without running package install scripts
+npm ci --ignore-scripts
+
+# Install the git hooks (husky)
+npm run prepare
 
 # Start development server
 npm run dev
@@ -86,16 +89,17 @@ npm run config:inspect   # Debug configuration values
 
 **PR Checks** (run on PRs to develop):
 
-- **Visual Regression Testing** - Playwright-based screenshot comparison with automated baseline management
+- **Visual Regression Testing** - Playwright compares screenshots with the baselines in the repo; `npm run test:visual:baseline:docker` updates the baselines by hand
 
 **Scheduled Checks** (nightly):
 
 - **Link Validation** - Two-tier verification (htmltest + browser) that filters false positives
+- **Page Weight** - Production's page weight against a 512 KiB budget (`weightwatch.yml`)
 
-**Test Suites** (run manually or in CI):
+**Test Suites** (you or CI run them):
 
 - **Console Error Detection** - Scans for JavaScript errors on key pages
-- **SEO Validation** - Meta tags verification, sitemap accuracy, canonical URL checks
+- **SEO Validation** - Meta tags verification, sitemap accuracy, and canonical URL checks
 - **Analytics Privacy** - DNT/GPC compliance
 
 See `/docs/testing/` for detailed guides.
@@ -104,11 +108,11 @@ See `/docs/testing/` for detailed guides.
 
 Layered dependency hardening to limit exposure from compromised or malicious packages:
 
-- **Renovate** (npm only) with a 7-day cooling-off on routine bumps and weekly lockfile maintenance; security alerts fast-tracked (requires the repo's Dependabot alerts to stay on, plus OSV as a second source for direct dependencies)
-- **`ignore-scripts=true`** — no package lifecycle scripts run on install
+- **Renovate** (npm only) with a 7-day cooling-off on routine bumps and weekly lockfile maintenance; security PRs skip the cooling-off, and a critical or high advisory gets a promotion right away (Renovate reads the repo's Dependabot alerts, which must stay on, and OSV as a second source for direct dependencies)
+- **`npm ci --ignore-scripts`** in every workflow, the `Dockerfile`, the Docker visual tests, and the Quick Start — no package lifecycle scripts run on install. On Kyle's machine, `ignore-scripts=true` in an untracked `.npmrc` covers `npm install` too
 - **`npm run audit:deps`** — local pre-install audit: lockfile diff, publish-age, dormant-revival detection, and signature verification with a GO / REVIEW / BLOCK verdict
-- **CI gates** — `npm audit signatures`, markdown and code lint, and the unit tests run on PRs to develop and on pushes to develop and main
-- **SHA-pinned** Docker base image, `actions/checkout`, and `actions/setup-node`; other Actions locked to major-version tags; transitive CVEs pinned via npm `overrides`
+- **CI gates** — `npm audit signatures`, markdown and code lint, the format check, the unit tests, and the build run on PRs to develop and on pushes to develop
+- **SHA pins** on the Docker base image and every GitHub Action; npm `overrides` pin fixed versions of vulnerable transitive packages
 
 Full detail: **[Supply-Chain Security](./docs/operations/supply-chain.md)** · [Dependency Pins](./docs/operations/dependency-pins.md).
 
@@ -116,17 +120,17 @@ Full detail: **[Supply-Chain Security](./docs/operations/supply-chain.md)** · [
 
 ```
 /
-├── design/                  # 🎨 Graphic source files (not deployed)
+├── design/                  # 🎨 Graphic source files (the build leaves them out)
+├── config/                  # Config registry (config/registry.mjs)
 ├── docs/                    # 📚 All documentation (see docs/index.md)
 ├── src/
 │   ├── content/
-│   │   ├── blog/           # Blog posts (markdown/MDX)
+│   │   ├── posts/          # Blog posts (markdown/MDX)
 │   │   └── pages/          # Static pages
 │   ├── components/         # Reusable components
 │   ├── layouts/            # Page layouts
 │   ├── pages/              # Dynamic routes
-│   ├── styles/             # Global styles
-│   └── config/             # Configuration
+│   └── styles/             # Global styles
 ├── public/
 │   ├── favicon.ico         # Favicon variants
 │   └── apple-touch-icon.png
@@ -163,11 +167,11 @@ See [Deployment Guide](./docs/operations/deployment.md) for details.
 
 ## 📋 Version History
 
-See [CHANGELOG.md](./CHANGELOG.md) for detailed release history.
+Each promotion merge commit on `main` records a release, with the promotion PR's title and body; `git log --first-parent origin/main` lists them. [CHANGELOG.md](./CHANGELOG.md) holds the Jekyll → Astro migration history.
 
 ## 📝 License
 
-Licensed under the MIT License. See [LICENSE](./LICENSE) file for details.
+The project carries the MIT License. See the [LICENSE](./LICENSE) file for details.
 
 ---
 
@@ -181,4 +185,4 @@ Licensed under the MIT License. See [LICENSE](./LICENSE) file for details.
 
 ---
 
-Made with ❤️ for my blog. Based on the [AstroPaper](https://github.com/satnaing/astro-paper) theme by [Sat Naing](https://satnaing.dev) and [contributors](https://github.com/satnaing/astro-paper/graphs/contributors).
+I built this blog using the [AstroPaper](https://github.com/satnaing/astro-paper) theme by [Sat Naing](https://satnaing.dev) and [contributors](https://github.com/satnaing/astro-paper/graphs/contributors).

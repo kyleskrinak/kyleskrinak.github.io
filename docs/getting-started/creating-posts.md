@@ -2,6 +2,24 @@
 
 Quick cheat sheet for writing new blog posts in Astro.
 
+## Workflow
+
+```mermaid
+flowchart LR
+  P1["brainstorm, outline, draft, and review; Kyle calls each phase change"] --> P2{"draft where?"}
+  P2 -- Notion --> P3["Status: idea, drafting, then ready to post"]
+  P3 --> P4["next push to develop, or a manual dispatch: notion-migrate opens a PR to develop and sets Status to in review"]
+  P2 -- repo --> P5["npm run new-post"]
+  P5 --> P6["feature branch off develop and a PR to develop"]
+  P7["revision: edit the post and set modDatetime"] --> P6
+  P4 --> P8["review the PR, remove draft: true, and merge"]
+  P6 --> P8
+  P8 --> P9["promotion PR to main; the deploy rebuilds the blog archive PDF"]
+  P9 --> P10["Kyle sets Status to posted and posts the teasers: Facebook, LinkedIn, and Substack"]
+```
+
+[Publishing a Post](#publishing-a-post) lists the repo path's steps, and [Drafting in Notion](#drafting-in-notion) covers the Notion path.
+
 ## File Location
 
 Each post is a directory under **`src/content/posts/`** containing an `index.md` (or `index.mdx`) and any images the post uses:
@@ -49,22 +67,24 @@ Posts can also start as drafts in the Notion "Blog Backlog" database instead of 
 
 The repo's `.mcp.json` registers the hosted Notion MCP server so an editor/agent working in this repo can browse and query the Blog Backlog database directly — it's contributor tooling, not something the migration workflow or scripts depend on.
 
+The page's `Status` moves through five values: `idea`, `drafting`, `ready to post`, `in review`, and `posted`. The migration sets `in review`; you set the other four in Notion.
+
 **Workflow:**
 
-1. Draft the post as a page in the Blog Backlog database (duplicate the "Blog Post Template" page, or the database's template picker once it's set up, for the right shape). Content, headings, code blocks, quotes, dividers, and images are all supported. Fill in the `Description`, `Tags`, and `Caption` properties alongside the body — they map directly to the post's `description`, `tags`, and `caption` frontmatter fields.
+1. Draft the post as a page in the Blog Backlog database (duplicate the "Blog Post Template" page for the right shape). Fill in the `Description`, `Tags`, and `Caption` properties alongside the body — they map directly to the post's `description`, `tags`, and `caption` frontmatter fields.
 2. When ready, set the page's `Status` to `ready to post`.
-3. On the next push to `develop` (or a manual `workflow_dispatch` run), `.github/workflows/notion-migrate.yml` picks up the oldest `ready to post` page, converts it to `src/content/posts/YYYY-MM-DD-slug/index.md`, and opens a PR against `develop`. The page's `Status` is set to `in review` and `Post URL` is filled in with the (future) live URL.
-4. Review the PR like any other: check the converted content, add `:::cards` formatting for images if desired (this is not done automatically — see [Card Grids](#card-grids)), and remove `draft: true` when ready.
-5. After the PR merges, manually set the Notion page's `Status` to `posted`. This last step is intentionally manual — the automation never merges PRs or removes `draft: true` itself.
+3. On the next push to `develop` (or a manual `workflow_dispatch` run), `.github/workflows/notion-migrate.yml` picks up the oldest `ready to post` page, converts it to `src/content/posts/YYYY-MM-DD-slug/index.md`, and opens a PR against `develop`. The workflow then sets the page's `Status` to `in review` and fills `Post URL` with the (future) live URL.
+4. Review the PR like any other: check the converted content, add `:::cards` formatting for images if you want it (the migration doesn't add it — see [Card Grids](#card-grids)), and remove `draft: true` when the post is ready.
+5. After the promotion PR merges and the post goes live, set the Notion page's `Status` to `posted` by hand. The automation never merges PRs or removes `draft: true` itself.
 
-**Block conversion:** paragraphs, headings, bulleted/numbered lists, code blocks, quotes, dividers, and images convert automatically. Anything else (tables, embeds, columns, synced blocks) lands as an HTML comment marker (`<!-- MIGRATION: unsupported block "type" omitted -->`) in the generated Markdown — search for `MIGRATION:` in the PR diff and fill those sections in by hand. Nested content (a toggle, callout, or sub-list indented under another block) is not fetched at all — a `<!-- MIGRATION: nested content under this ... block was omitted -->` marker flags it the same way; check the source page in Notion and add it manually.
+**Block conversion:** paragraphs, headings, bulleted/numbered lists, code blocks, quotes, dividers, and images convert automatically. Anything else (tables, embeds, columns, synced blocks) lands as an HTML comment marker (`<!-- MIGRATION: unsupported block "type" omitted -->`) in the generated Markdown — search for `MIGRATION:` in the PR diff and fill those sections in by hand. The migration doesn't fetch nested content (the blocks inside a toggle or callout, or a sub-list under another block) at all — a `<!-- MIGRATION: nested content under this ... block was omitted -->` marker flags it the same way; check the source page in Notion and add it manually.
 
-**Frontmatter mapping:** `Description`, `Tags`, and `Caption` are Notion properties you fill in directly. `pubDatetime` is always the migration date (not editorial — there's no property for it), `alt` comes from the first image block's own Notion caption, and `image` is that same first image — none of these three are typed into a property.
+**Frontmatter mapping:** `Description`, `Tags`, and `Caption` are Notion properties you fill in directly. `pubDatetime` is always the migration date (not editorial — there's no property for it), `alt` comes from the first image block's own Notion caption, and `image` is that same first image — you type none of these three into a property.
 
 **Troubleshooting:**
 
 - A workflow run with no output/no PR is a normal no-op — it means no page had `Status: ready to post` at push time, not a failure.
-- If a page failed to migrate (check for a `Notion migration failed: <title>` GitHub issue, or the page's `Next Action` field), fix the underlying issue and re-trigger the workflow (`workflow_dispatch`, or another push to `develop`). The page is skipped as a no-op once it has a non-empty `Post URL`, a merged post directory already exists, or an open PR for it already exists (this last case prevents a duplicate PR if a previous run opened one but the Notion write-back step failed) — clearing `Post URL` is not needed to retry after a failure, only if you want to force a full re-migration of an already-completed page.
+- If a page failed to migrate (check for a `Notion migration failed: <title>` GitHub issue, or the page's `Next Action` field), fix the underlying issue and re-trigger the workflow (`workflow_dispatch`, or another push to `develop`). The workflow skips the page as a no-op once it has a non-empty `Post URL`, a merged post directory already exists, or an open PR for it already exists (this last case prevents a duplicate PR if a previous run opened one but the Notion write-back step failed). You don't need to clear `Post URL` to retry after a failure, only to force a full re-migration of an already-completed page.
 
 ## Frontmatter (Metadata)
 
@@ -74,10 +94,10 @@ Every post needs frontmatter at the top. Copy this template:
 ---
 title: "Your Post Title Here"
 description: "Brief description for search results and meta tags"
-pubDatetime: 2026-01-20  # Date the post was published
-modDatetime: 2026-01-20  # Optional: date the post was last revised
-image: ./post-image.webp  # Optional: featured image (co-located in post dir)
-alt: "Alt text for the image"  # Required when image is set
+pubDatetime: 2026-01-20  # Publication date
+modDatetime: 2026-01-20  # Optional: date of the last revision
+image: ./post-image.webp  # Optional: featured image (in the post's directory)
+alt: "Alt text for the image"  # Required with image
 categories: ["astro", "blogging"]  # Optional: topic tags
 ---
 ```
@@ -89,8 +109,8 @@ categories: ["astro", "blogging"]  # Optional: topic tags
 | Field | Example | Notes |
 |-------|---------|-------|
 | `title` | `"Learning Astro"` | Post title (appears in browser tab and listings) |
-| `pubDatetime` | `2026-01-20T00:00:00.000Z` | Publication date. ISO 8601 or `YYYY-MM-DD`, unquoted. Drives sort order. A production build leaves out a post dated after the build day (UTC). |
-| `description` | `"A beginner's guide to Astro"` | Used in search results and social meta. |
+| `pubDatetime` | `2026-01-20T00:00:00.000Z` | Publication date. ISO 8601 or `YYYY-MM-DD`, unquoted. Drives sort order. A production build leaves out a post whose `pubDatetime` falls after the build day (UTC). |
+| `description` | `"A beginner's guide to Astro"` | Search results and social meta use it. |
 
 ### Optional Fields
 
@@ -98,12 +118,12 @@ categories: ["astro", "blogging"]  # Optional: topic tags
 |-------|---------|-------|
 | `modDatetime` | `2026-01-20T00:00:00.000Z` | Revision date. The post shows its publish date, then "Revised on:" and this date. Sort order and the RSS item date stay on `pubDatetime`. |
 | `image` | `./my-image.webp` | Featured image. Also the default Open Graph card. |
-| `alt` | `"A screenshot of code"` | Accessibility text. **Required** when `image` is set. |
-| `caption` | `"Screenshot of the homepage"` | Optional caption displayed below featured image. Accepts inline HTML (e.g. `<em>Title</em>`) and renders as HTML everywhere it's shown, including the archive page. Author-controlled only — do not put user-supplied content here. |
+| `alt` | `"A screenshot of code"` | Accessibility text. **Required** with `image`. |
+| `caption` | `"Screenshot of the homepage"` | Optional caption that appears below the featured image. Accepts inline HTML (e.g. `<em>Title</em>`) and renders as HTML everywhere it appears, including the archive page. Author-controlled only — do not put user-supplied content here. |
 | `ogImage` | `./social.webp` | Override: use different image for social sharing (defaults to `image`) |
 | `categories` | `["astro", "web"]` | Topic categories for filtering |
 | `tags` | `["astro", "tutorial"]` | Tags for filtering and discovery. A post without the field gets the `others` tag. |
-| `draft` | `true` | When `true`, the post is hidden from every build, `npm run dev` included. Default: published. |
+| `draft` | `true` | When `true`, every build hides the post, `npm run dev` included. Default: published. |
 
 ## Complete Frontmatter Example
 
@@ -153,7 +173,7 @@ This is a paragraph. You can use **bold**, *italic*, or `code`.
 
 ## Card Grids
 
-Use the `:::cards` directive to render a responsive grid of cards. Cards are separated by `---` inside the block. Note: any `---` inside a card body is also treated as a card separator — thematic breaks cannot appear within card content.
+Use the `:::cards` directive to render a responsive grid of cards. A `---` line inside the block separates cards. Note: the directive treats any `---` inside a card body as a card separator too, so card content can't hold a thematic break.
 
 ```markdown
 :::cards{.testimonials}
@@ -161,7 +181,7 @@ Use the `:::cards` directive to render a responsive grid of cards. Cards are sep
 
 > Quote body text goes here.
 
-*Footer text — rendered as figcaption*
+*Footer text — renders as figcaption*
 
 ---
 
@@ -177,14 +197,14 @@ Use the `:::cards` directive to render a responsive grid of cards. Cards are sep
 
 | Slot | Syntax | Output |
 |------|--------|--------|
-| Media | Leading image-only paragraph | `<img class="card-media">` hoisted as direct card child |
-| Title | `###` heading | `<h3 class="card-title">` (hidden from TOC) |
-| Body | Any other content | Passed through as-is |
+| Media | Leading image-only paragraph | `<img class="card-media">`, which the directive moves up to a direct card child |
+| Title | `###` heading | `<h3 class="card-title">`, which the TOC skips |
+| Body | Any other content | The same content, unchanged |
 | Footer | Trailing lone-emphasis paragraph (`*text*`) | `<figcaption class="card-footer">` |
 
-A card with a media or footer slot renders as `<figure>`; otherwise `<div>`. A card consisting *only* of a single emphasized line stays body text (not promoted to footer).
+A card with a media or footer slot renders as `<figure>`; otherwise `<div>`. A card consisting *only* of a single emphasized line stays body text; the directive doesn't promote it to the footer.
 
-**Variants:** pass a CSS class via `{.variant}` (e.g. `:::cards{.testimonials}`, `:::cards{.supplements}`). The class is added to the outer `div.card-row` for targeted styling. No built-in styles are provided for variant classes — add your own CSS targeting `.card-row.testimonials` or `.card-row.supplements` as needed.
+**Variants:** pass a CSS class via `{.variant}` (e.g. `:::cards{.testimonials}`, `:::cards{.supplements}`). The directive adds the class to the outer `div.card-row` for targeted styling. The site ships no built-in styles for variant classes — add your own CSS that targets `.card-row.testimonials` or `.card-row.supplements`.
 
 ## Adding Images
 
@@ -216,7 +236,7 @@ alt: "Descriptive alt text"
 - Recommended dimensions, formats, and size targets
 - Troubleshooting image issues
 
-## Markdown Features Supported
+## Supported Markdown Features
 
 ### Code Blocks
 
@@ -338,7 +358,7 @@ gh pr create --base develop --title "blog: Add new post about your topic"
 | Uppercase letters in slug | Slug must be lowercase. Wrong case 404s on Linux CI |
 | Spaces in image filenames | Rename to `kebab-case.webp` — JS imports and URLs both fail otherwise |
 | Missing `pubDatetime` or `description` | Required fields - the build fails without them |
-| Missing `alt` when `image` is set | Schema rejects this. Add a descriptive `alt:` |
+| An `image` without `alt` | Schema rejects this. Add a descriptive `alt:` |
 | Extra spaces in YAML | YAML is whitespace-sensitive - check indentation |
 
 ## Post Ideas
@@ -364,11 +384,11 @@ See existing posts for examples of style and tone.
 ---
 
 **Quick checklist before publishing:**
-- [ ] Frontmatter has `title`, `pubDatetime` and `description` (all required)
+- [ ] Frontmatter has `title`, `pubDatetime`, and `description` (all required)
 - [ ] Directory is `src/content/posts/YYYY-MM-DD-slug/`
-- [ ] Images are co-located in the post directory and referenced as `./name.webp`
-- [ ] `alt` is set whenever `image` is set
-- [ ] Post tested locally with `npm run dev`
+- [ ] Images sit in the post directory, and the post references each one as `./name.webp`
+- [ ] Every `image` has an `alt`
+- [ ] You checked the post locally with `npm run dev`
 - [ ] No console errors
 - [ ] Links and images working
-- [ ] PR opened to `develop` for review
+- [ ] You opened a PR to `develop` for review

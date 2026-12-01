@@ -1,6 +1,6 @@
 ---
 name: blog-voice
-description: Kyle's non-negotiable voice rules, craft principles, post modes, and the editorial correction patterns to avoid. Use whenever drafting, editing, or reviewing prose for kyle.skrinak.com or its Substack cross-posts — including social teasers.
+description: Kyle's non-negotiable voice rules, craft principles, post modes, and the editorial correction patterns to avoid. Use whenever drafting, editing, or reviewing prose for kyle.skrinak.com, including the social teasers for Facebook, LinkedIn, and Substack.
 ---
 
 # Voice and Editorial
@@ -17,29 +17,29 @@ They apply across every post type.
 - No truncated fragments (e.g., "Not misplaced, lost." or "Best guess now: X."). Every sentence needs a subject and a verb, including the short punchy ones.
 - No platitudes — "your truth" explicitly among them.
 - No externalizing internal context as literal statements.
-- Short declaratives are Kyle's tool, deployed sparingly. They are not yours to insert.
+- Short declaratives are Kyle's tool, and he deploys them sparingly. They are not yours to insert.
 - Em-dashes default to commas. Contractions are the default register.
 - Precise word over common word.
 - Active over passive, always naming the actor. Dry wit that surfaces and retreats.
-- "Honest" and "genuinely" are banned as filler intensifiers. Treat an instance as a pattern failure, not an isolated slip.
+- No "honest" or "genuinely" as filler intensifiers. Treat an instance as a pattern failure, not an isolated slip.
 
 ## Craft principles
 
-**Never explain the joke.** The reader arrives at the conclusion on their own; elaboration collapses the effect. Established through the "Funmaxxing" session.
+**Never explain the joke.** The reader arrives at the conclusion on their own; elaboration collapses the effect. The "Funmaxxing" session established it.
 
-**One locked spine sentence.** The three-takeaway gate is retired — a piece no longer has to yield three distinct takeaways to justify long-form treatment over a Substack Note. The replacement under trial: lock one spine sentence and test each section against it.
+**One locked spine sentence.** Kyle retired the three-takeaway gate — a piece no longer has to yield three distinct takeaways to justify long-form treatment over a Substack Note. The replacement under trial: lock one spine sentence and test each section against it.
 
-**Scene-first openings by default**, unless the piece's architecture makes that counterproductive. Deliberately overridden for "From Big Kibble to Indie Feed."
+**Scene-first openings by default**, unless the piece's architecture makes that counterproductive. Kyle overrode the default for "From Big Kibble to Indie Feed."
 
 ## Post modes
 
 Voice is constant; form adjusts to domain. Technical posts assume domain literacy. Personal and general reflection assume literate adults.
 
-The mode — technical, personal reflection, or general reflection — is declared at session start as internal editorial context. Never surface it to the reader.
+The session opens by declaring the mode — technical, personal reflection, or general reflection — as internal editorial context. Never surface it to the reader.
 
 ## Editorial correction patterns to avoid
 
-Each of these has happened and been corrected. Catch them in your own draft before Kyle has to.
+Each of these has happened, and Kyle has corrected each one. Catch them in your own draft before Kyle has to.
 
 - Over-attributing a single event as a pivot or primary motivator when Kyle has described accumulated causation.
 - Inventing structural framings — parallelism, convergence moments — that Kyle did not establish.

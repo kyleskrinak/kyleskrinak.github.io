@@ -18,7 +18,7 @@ jobs:
       url: https://kyle.skrinak.com
     permissions:
       contents: write # ensure-release-pdfs reads/writes the release backing stores
-      id-token: write # needed for OIDC -> AWS
+      id-token: write # OIDC -> AWS needs it
     # One canonical site URL for the whole job. The PDF builders need it as much
     # as the site build does, and step-level env does not reach the `run:` steps
     # inside a composite action, so scoping it per-step left the PDF step relying
@@ -27,14 +27,14 @@ jobs:
       SITE_URL: https://kyle.skrinak.com/
     steps:
       - name: Checkout
-        # Pinned to SHA (v4) — consistent supply-chain posture across all workflows.
+        # SHA pin (v4).
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
 
       - name: Setup Node.js
         uses: ./.github/actions/setup-node-build
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Validate configuration registry
         run: npm run config:validate
@@ -44,9 +44,9 @@ jobs:
         # Enforcement (exit 1 on missing) is in secrets-check.yml (workflow_dispatch).
         run: |
           if [ -n "${PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN:-}" ]; then
-            echo "Cloudflare production token is set (masked)."
+            echo "The production Cloudflare token holds a value (GitHub masks it)."
           else
-            echo "Cloudflare production token is NOT set."
+            echo "The production Cloudflare token holds no value."
           fi
         env:
           PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN_PROD }}
@@ -57,7 +57,6 @@ jobs:
           BUILD_ENV: production
           SITE_URL: https://kyle.skrinak.com/
           PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN_PROD }}
-          PUBLIC_GOOGLE_SITE_VERIFICATION: ${{ secrets.GOOGLE_SITE_VERIFICATION_PROD }}
 
       # Runs AFTER the build: renders the PDFs from the built dist/ and writes
       # them into dist/ so the S3 sync picks them up. Production uses the
@@ -67,7 +66,7 @@ jobs:
         # SITE_URL comes from the job-level env above. The presentations PDF
         # assembles its pages at the local server root, so it has no rendered
         # page to read the public origin from and needs that value.
-        # build-archive-pdf.mjs deliberately ignores it: it reads the origin out
+        # build-archive-pdf.mjs ignores it: it reads the origin out
         # of the print CSS of the page it is rendering, so the links it rewrites
         # and the URLs that page suppresses cannot disagree.
         with:
@@ -97,9 +96,9 @@ jobs:
       # route renders through (Layout, global CSS, site config, content
       # schema) — a change to any of these alters the printed page. It also
       # includes the placeholder expanders, which build the lead heading,
-      # employer lines and education section out of the frontmatter: a change
-      # there rewrites the printed text even when the resume source is untouched.
-      # astro.config.ts churns ~monthly → ~one spurious regen/month; accepted tradeoff.
+      # employer lines, and education section out of the frontmatter: a change
+      # there rewrites the printed text even when the resume source hasn't changed.
+      # astro.config.ts churns ~monthly, so it costs ~one spurious regen a month.
       - name: Ensure resume files
         uses: ./.github/actions/ensure-release-pdfs
         with:
@@ -139,7 +138,7 @@ jobs:
             node scripts/print-resume-pdf.mjs --output dist/resume/kyle-skrinak-resume.pdf
 
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/${{ vars.AWS_DEPLOY_ROLE }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -157,10 +156,11 @@ jobs:
 
       # Step 2: push everything else (HTML + non-asset files) with a short cache
       # Excluding assets prevents this step from overwriting the long-lived headers from step 1.
-      # The resume's .docx and .txt are excluded too and copied after with an
-      # explicit Content-Type: the CLI guesses types from the runner's mime
-      # table, which can label a .docx application/octet-stream and gives a
-      # .txt no charset. An excluded key survives --delete.
+      # The sync leaves out the resume's .docx and .txt too, and the cp commands
+      # after it copy them with an explicit Content-Type: the CLI guesses types
+      # from the runner's mime table, which can label a .docx
+      # application/octet-stream and gives a .txt no charset. An excluded key
+      # survives --delete.
       - name: Sync HTML to S3 (5m cache)
         run: |
           aws s3 sync "dist/" "s3://${{ vars.AWS_S3_BUCKET }}/" \

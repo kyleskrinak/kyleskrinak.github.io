@@ -1,38 +1,8 @@
 # Changelog
 
-All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
+The site's release record lives in git. Each promotion merge commit on `main` marks a release, and `git log --first-parent origin/main` lists them. From #497 on, each merge commit carries the promotion PR's title and body.
 
-## [Unreleased]
-
-### Removed
-
-- **Disqus comments integration**. Component, runtime config, `disqusId` schema field on the blog collection, legacy post frontmatter (`disqusId` and `comments` keys), lazy-load script, test infrastructure (`tests/disqus.spec.ts`, Playwright project, `test-utils` helper), the `check-disqus-ids` workflow step on all three deploy pipelines, and documentation references. Reach-the-author flow now goes through `ShareLinks` (per-post) and `Socials` (footer + homepage). Anyone restoring the old `disqusId` / `comments` keys in post frontmatter will have them silently stripped at build time (schema is non-strict); restore the schema fields in `src/content.config.ts` if you need them honored.
-
-### Feat
-
-- add `:::cards` directive for responsive card grids (`remark-cards`, `remark-directive`)
-- add automated visual regression testing to PR workflow (#67)
-- consolidate link checking into single two-tier script (#67)
-
-### Refactor
-
-- centralize Node.js setup in composite action (#67)
-- migrate to Node.js 24 across all workflows (#67)
-
-### Infrastructure
-
-- add `pr-visual-check.yml` and `pr-visual-comment.yml` workflows
-- implement artifact-based baseline system for visual regression
-- add `setup-node-build` composite action for DRY workflow setup
-- update redirect pages to valid HTML structure
-- modernize API endpoint to Astro v4+ syntax
-
-### Security
-
-- pin advisory-affected transitive dependencies via `package.json` `overrides`: `devalue@5.8.1`, `fast-uri@3.1.2`, `fast-xml-builder@1.1.7`, `fast-xml-parser@5.7.0`, `flatted@3.4.2`, `brace-expansion@5.0.6`, `postcss@8.5.10`. Resolves 7 of 12 npm audit findings (4 high, 3 moderate). These are exact-version pins, not semver ranges — `npm update` will not pick up future patches. **Review quarterly.** Note: `fast-xml-builder` and `fast-xml-parser` are co-released siblings from the same maintainer; bump them together. The remaining 5 moderate findings (yaml stack overflow chain in `yaml-language-server` → `@astrojs/check`) are deliberately deferred — fixes require a breaking downgrade of `@astrojs/check`, and the vulnerable code runs in IDE tooling only, not in the build or shipped output. See `docs/operations/dependency-pins.md` for the full rationale and review checklist.
-- implement secure PR comment workflow (workflow_run pattern)
-- add pagination support for PR comment management
-- validate PR matching by head SHA
+This file keeps the Jekyll → Astro migration history and AstroPaper's changelog through v5.5.1, the fork base.
 
 ## [MAJOR] Jekyll → Astro Migration (2026-01-20)
 
@@ -57,14 +27,14 @@ Migrated personal blog from Jekyll to Astro static site generator while preservi
 - Primary post URLs: `/posts/YYYY-MM-DD-post-slug/` (canonical)
 - Legacy Jekyll URLs: `/YYYY/MM/DD/post-slug/` (redirect to primary)
 - Configured `trailingSlash: 'always'` for consistency
-- All old URLs preserved via redirect routes for SEO continuity
+- Redirect routes keep every old URL working, for SEO continuity
 - Example: `/2021/01/16/jekyll-hugo-and-me/` redirects to `/posts/2021-01-16-jekyll-hugo-and-me/`
 
 **Presentations Architecture**:
 - Migrated 8 Reveal.js presentations to Slidev
-- Deployed as standalone static HTML (not embedded in Astro)
+- Each deck deploys as standalone static HTML, outside the Astro build
 - Rationale: SEO optimization, simplicity, no client-side framework overhead
-- Location: `/presentations/*.html` preserved from Jekyll
+- Location: `/presentations/*.html`, the same path as on Jekyll
 - Build process: Independent from main Astro build
 
 **Image Handling**:
@@ -74,12 +44,12 @@ Migrated personal blog from Jekyll to Astro static site generator while preservi
 
 ### Breaking Changes
 
-**None** - Full backward compatibility maintained:
-- ✅ All post URLs preserved
+**None** - the migration kept full backward compatibility:
+- ✅ All post URLs still resolve
 - ✅ All image URLs work
-- ✅ RSS feed maintained
-- ✅ Search functionality preserved
-- ✅ Dark/light theme carried forward
+- ✅ The RSS feed still works
+- ✅ Search still works
+- ✅ Dark and light themes still work
 
 ### Migration Process
 
@@ -91,7 +61,7 @@ The migration involved:
 5. URL structure preservation (critical for SEO)
 6. Comprehensive testing (visual regression, link checking, console errors)
 
-**Note on Migration Documentation**: Detailed migration planning docs (URL mappings, architectural explorations, weekly status updates) were intentionally archived after migration completion to reduce maintenance overhead. This changelog preserves the key historical facts and technical decisions. Deeper implementation details are available in git history (commits around 2026-01-20) if needed.
+**Note on Migration Documentation**: The repo no longer holds the detailed migration planning docs (URL mappings, architectural explorations, and weekly status updates), which cuts maintenance overhead. This changelog keeps the key historical facts and technical decisions, and git history (commits around 2026-01-20) holds the deeper implementation details.
 
 ## v5.5.1 (2026-01-08)
 

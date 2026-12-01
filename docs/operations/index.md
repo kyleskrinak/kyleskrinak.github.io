@@ -4,12 +4,16 @@ This section covers deploying, maintaining, and troubleshooting the Astro blog i
 
 ## Development & Process
 
-- **[Code Change Process](./code-change-process.md)** - Systematic approach to code changes: explore, plan, implement, verify
-- **[GitFlow Workflow](./gitflow.md)** - Branching strategy and PR workflow for features and releases
+- **[GitFlow Workflow](./gitflow.md)** - Branching strategy, PR workflow, promotions, rollback, and repo settings
 
 ## Build & Configuration
 
 - **[Build & Configuration Guide](./build-configuration.md)** - Build scripts, Pagefind setup, and debugging
+- **[Environment Configuration Reference](./environment-configuration.md)** - Which environment variables each workflow and the local build set; `npm run config:generate` writes it from `config/registry.mjs`
+
+## SEO
+
+- **[SEO: Thin Content Pages Resolution](./seo-thin-content-resolution.md)** - Which pages carry `noindex`, and why
 
 ## Deployment
 
@@ -36,7 +40,7 @@ gh pr create --base main --head develop
 **Production Environment**:
 - URL: https://kyle.skrinak.com/
 - Deployed on: AWS S3 + CloudFront
-- Triggers on: Push to `main` branch
+- Triggers on: a push to `main`, or a manual run from `main`
 
 ---
 

@@ -1,7 +1,5 @@
 # File Structure
 
-> ⚠️ **This document is a placeholder. See README.md for current structure overview.**
-
 ## Quick Reference
 
 See [README.md - Project Structure](../../README.md#-project-structure) for the current file organization.
@@ -73,17 +71,8 @@ See [README.md - Project Structure](../../README.md#-project-structure) for the 
 - `tests/**/*.spec.ts` - Playwright test suites
 - `tests/visual/visual-regression.spec.ts-snapshots/` - Visual regression baselines (committed)
 
-## Future Content
+## See Also
 
-This document will eventually include:
-- Detailed explanation of each directory
-- File naming conventions
-- Import patterns and module organization
-- Asset management strategy
-- Test file organization
-- Build output structure
-
-For current details, see:
 - [README.md](../../README.md)
 - [Special Implementations](../features/special-implementations.md)
 - [Creating Posts](./creating-posts.md)
