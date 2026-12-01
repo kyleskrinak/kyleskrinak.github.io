@@ -9,14 +9,15 @@ Welcome! This directory contains all documentation for the Astro blog project. U
 - [Creating Posts](./getting-started/creating-posts.md) - Quick guide for writing blog posts
 - [Image Workflow](./getting-started/images.md) - Complete guide for adding images
 - [Tech Stack](./getting-started/tech-stack.md) - Technology overview
-- [File Structure](./getting-started/file-structure.md) - How the project is organized
+- [File Structure](./getting-started/file-structure.md) - The project's layout
 
 ## 🔧 Operations
 
 **For deployments and maintenance:**
 - [Deployment Guide](./operations/deployment.md) - How to deploy to production
-- [Maintenance](./operations/maintenance.md) - Health checks and monitoring
+- [Maintenance](./operations/maintenance.md) - The maintenance schedule, the monitors, and what to do when something breaks
 - [Troubleshooting](./operations/troubleshooting.md) - Common issues and fixes
+- [All operations docs](./operations/) - GitFlow, build configuration, supply chain, and the rest
 
 ## ✨ Features
 
@@ -28,27 +29,24 @@ Welcome! This directory contains all documentation for the Astro blog project. U
 
 ## 📚 Migration History
 
-**Jekyll → Astro migration (completed Jan 2026):**
+**Jekyll → Astro migration (January 2026):**
 - See [CHANGELOG.md](../CHANGELOG.md) "Jekyll → Astro Migration" section for:
   - Performance improvements (Lighthouse scores, build time)
   - Technical decisions (presentations architecture, URL structure)
   - Breaking changes (none - full backward compatibility)
   - Migration process overview
 
-> **Note:** Detailed migration planning docs were intentionally archived post-launch to reduce maintenance overhead. The CHANGELOG preserves key historical facts.
-
 ## 🧪 Testing
 
 **Quality assurance and validation:**
 - [Link Checking](./link-checking.md) - Two-tier link validation (htmltest + Playwright)
 - [Visual Regression Testing](./testing/visual-regression.md) - Screenshot-based testing approach
-- [Test Findings](./testing/findings.md) - Results from test runs
 - [Console Error Testing](./testing/) - Checking for browser console issues
 
 ## 📊 Additional Resources
 
 - **[README.md](../README.md)** - Main project README at root
-- **[CHANGELOG.md](../CHANGELOG.md)** - Version history and changes
+- **[CHANGELOG.md](../CHANGELOG.md)** - Migration history; `git log --first-parent origin/main` lists each release since
 
 ---
 
@@ -64,6 +62,7 @@ Welcome! This directory contains all documentation for the Astro blog project. U
 
 ### 🚀 DevOps/Deployment
 1. [Deployment Guide](./operations/deployment.md)
+2. [Maintenance](./operations/maintenance.md)
 
 ### 📖 Understanding the Project
 1. [Migration History](../CHANGELOG.md) - See "Jekyll → Astro Migration" section
@@ -71,7 +70,6 @@ Welcome! This directory contains all documentation for the Astro blog project. U
 
 ### 🔍 Troubleshooting
 1. [Troubleshooting Guide](./operations/troubleshooting.md)
-2. [Test Findings](./testing/findings.md)
 
 ---
 
@@ -91,11 +89,13 @@ docs/
 ├── operations/                        # For deployment and maintenance
 │   ├── index.md
 │   ├── build-configuration.md
-│   ├── code-change-process.md
+│   ├── dependency-pins.md
 │   ├── deployment.md
+│   ├── environment-configuration.md   # config:generate writes it from config/registry.mjs
 │   ├── gitflow.md
 │   ├── maintenance.md
 │   ├── seo-thin-content-resolution.md
+│   ├── supply-chain.md
 │   └── troubleshooting.md
 │
 ├── features/                          # Understanding capabilities
@@ -105,15 +105,12 @@ docs/
 │   ├── resume-variants.md
 │   └── special-implementations.md
 │
+├── references/                        # Reference material
+│   └── manager-tools-rubric.md
+│
 ├── testing/                           # QA and validation
 │   ├── index.md
-│   ├── visual-regression.md
-│   └── findings.md
+│   └── visual-regression.md
 │
 └── link-checking.md                   # Two-tier link validation
 ```
-
----
-
-**Last Updated**: July 8, 2026
-**Status**: Documentation updated - resume variants, visual regression testing in production, link checking two-tier system

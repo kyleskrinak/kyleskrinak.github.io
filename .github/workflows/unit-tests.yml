@@ -1,10 +1,11 @@
 name: Unit tests
 
 on:
-  # push covers direct commits to the long-lived branches so the gate can't be
-  # bypassed by pushing straight to develop without opening a PR.
+  # push runs the checks on a direct commit to develop, which skips the PR
+  # checks. main takes only promotion merges, which carry develop's checked
+  # tree, so main runs none.
   push:
-    branches: [develop, main]
+    branches: [develop]
   # PRs into develop run the checks. A promotion PR into main carries the tree
   # those PRs already checked, so it runs none.
   pull_request:
@@ -25,8 +26,8 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Checkout PR code
-        # Pinned to SHA (v4) — same posture as supply-chain-audit.yml.
+      - name: Checkout code
+        # SHA pin (v4): the same posture as supply-chain-audit.yml.
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
 
       - name: Setup Node.js
@@ -49,7 +50,7 @@ jobs:
       - name: Run unit tests
         run: npm run test:unit
 
-      # This build also runs on pushes to develop and main, which
+      # This build also runs on pushes to develop, which
       # pr-visual-check.yml doesn't cover.
       - name: Build site
         run: npm run build:ci

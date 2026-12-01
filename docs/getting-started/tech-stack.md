@@ -1,7 +1,5 @@
 # Technology Stack
 
-> ⚠️ **This document is a placeholder. See README.md for current tech stack overview.**
-
 ## Quick Reference
 
 See [README.md - Tech Stack](../../README.md#-tech-stack) for the current technology overview.
@@ -10,9 +8,9 @@ See [README.md - Tech Stack](../../README.md#-tech-stack) for the current techno
 
 | Layer | Technology | Version |
 |-------|-----------|---------|
-| **Framework** | [Astro](https://astro.build/) | 5.x |
+| **Framework** | [Astro](https://astro.build/) | 7.x |
 | **Styling** | [TailwindCSS](https://tailwindcss.com/) | 4.x |
-| **Language** | [TypeScript](https://www.typescriptlang.org/) | 5.x |
+| **Language** | [TypeScript](https://www.typescriptlang.org/) | 6.x |
 | **Search** | [Pagefind](https://pagefind.app/) | 1.x |
 | **Testing** | [Playwright](https://playwright.dev/) | 1.x |
 | **CI/CD** | GitHub Actions | - |
@@ -20,7 +18,7 @@ See [README.md - Tech Stack](../../README.md#-tech-stack) for the current techno
 
 ## Development Tools
 
-- **Node.js**: 24.x (see `.github/actions/setup-node-build/action.yml`)
+- **Node.js**: the version that `node-version` in `.github/actions/setup-node-build/action.yml` sets
 - **Package Manager**: npm
 - **Linting**: ESLint with TypeScript support
 - **Formatting**: Prettier with Astro plugin
@@ -40,17 +38,8 @@ See [README.md - Tech Stack](../../README.md#-tech-stack) for the current techno
 - **Analytics**: Cloudflare Web Analytics
 - **CI/CD**: GitHub Actions workflows
 
-## Future Content
+## See Also
 
-This document will eventually include:
-- Detailed technology decisions and rationale
-- Version upgrade strategy
-- Dependency management approach
-- Technology trade-offs and alternatives considered
-- Integration patterns
-- Performance optimization techniques
-
-For current details, see:
 - [README.md](../../README.md)
 - [Special Implementations](../features/special-implementations.md)
 - [Build Configuration](../operations/build-configuration.md)

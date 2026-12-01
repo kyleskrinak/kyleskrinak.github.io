@@ -6,35 +6,36 @@
  * Scope: This registry covers deployment/environment configuration —
  * env vars, build flags, analytics gating, and deployment settings that
  * vary across environments. `astro-paper.config.ts` also holds static site
- * content (author, title, description, social links, etc.) that is intentionally
+ * content (author, title, description, social links, etc.) that stays
  * out of scope here — those values don't vary by environment and don't need
  * registry tracking.
  *
  * Naming conventions:
- * - environments: Uses Astro env var names (PUBLIC_*, BUILD_ENV, SITE_URL).
- *   These are the names set in workflow `env:` blocks and consumed by Astro.
- * - deployment.variables: Uses GitHub repository variable names (AWS_ACCOUNT_ID, etc.).
- *   These are referenced as `vars.VARIABLE_NAME` in workflow `with:` blocks,
+ * - environments: keys are Astro env var names (PUBLIC_*, BUILD_ENV, SITE_URL).
+ *   Workflow `env:` blocks set these names, and Astro reads them.
+ * - deployment.variables: keys are GitHub repository variable names (AWS_ACCOUNT_ID, etc.).
+ *   Workflows reference these as `vars.VARIABLE_NAME` in `with:` blocks,
  *   not in `env:` blocks — a different YAML namespace than environment vars.
- *   Secrets (source: 'secret') are referenced as `secrets.NAME` in workflows;
+ *   Workflows reference secrets (source: 'secret') as `secrets.NAME`;
  *   their Astro-side name may differ (e.g., CLOUDFLARE_TOKEN_PROD secret →
  *   PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN env var).
- * - buildFlags: Astro framework flags set automatically at build time; these
- *   are NOT workflow env vars and cannot be overridden via `env:` blocks.
+ * - buildFlags: framework flags that Astro sets at build time; these are NOT
+ *   workflow env vars, and `env:` blocks can't override them.
  *
  * Source field values (where configuration values come from):
- * - 'workflow': Set explicitly in workflow env blocks (required in CI)
- * - 'secret': Pulled from GitHub secrets (sensitive values, required in CI)
+ * - 'workflow': the workflow's env block sets it (required in CI)
+ * - 'secret': a GitHub secret supplies it (sensitive values, required in CI)
  * - 'github-var': GitHub repository variables (vars.VARIABLE_NAME in workflows)
- * - 'default': Defined by env schema default (astro.config.ts), always available
- * - 'optional': Can be set explicitly; when absent another var provides the value
- * - 'fallback': Not set as env var; effective value comes from code fallback logic
- * - 'omitted': Not set in this environment (value: null, not used)
+ * - 'default': the env schema default (astro.config.ts) supplies it, always available
+ * - 'optional': a workflow may set it; when absent, another var provides the value
+ * - 'fallback': no env var sets it; code fallback logic supplies the effective value
+ * - 'omitted': this environment doesn't set it (value: null, unused)
  */
 
-// NOTE: `location` fields specify files where config values are used.
-// Line numbers are omitted because they drift after refactors and become
-// misleading. The gating expression validation ensures correctness.
+// NOTE: `location` fields name the files that use each config value. They
+// leave out line numbers, because line numbers drift after refactors and become
+// misleading. For each analytics entry, validate.mjs confirms that the named
+// file holds the gating expression.
 
 export const ConfigRegistry = {
   astro: {
@@ -67,32 +68,33 @@ export const ConfigRegistry = {
         value: 'https://kyle.skrinak.com/',
         source: 'fallback',
         required: false,
-        notes: 'Not set as env var; astro-paper.config.ts falls back to production URL. Set SITE_URL explicitly to override.'
+        notes: 'No env var sets it; astro-paper.config.ts falls back to the production URL. Set SITE_URL to override it.'
       },
       PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: {
         value: null,
         source: 'omitted',
         required: false,
-        notes: 'Gated on import.meta.env.PROD — never loads in local dev builds.'
+        notes: 'import.meta.env.PROD gates it, so it never loads in local dev builds.'
       },
       PUBLIC_GOOGLE_SITE_VERIFICATION: {
         value: null,
         source: 'omitted',
         required: false,
-        notes: 'Not set here, so it never renders in local dev. Upstream src/config.ts has no import.meta.env.PROD gate.'
+        notes: 'This environment doesn\'t set it, so it never renders in local dev. Upstream src/config.ts has no import.meta.env.PROD gate.'
       }
     },
     'pr-visual-check': {
-      // Builds with production settings to match committed baselines (generated locally without
-      // analytics tokens). Analytics tokens are deliberately omitted: the scripts load async and
-      // don't affect rendered visual output, and local baseline generation runs without them.
+      // This workflow builds with production settings to match the baselines in the repo, which a local run
+      // generates without analytics tokens. This workflow sets no analytics tokens: the scripts
+      // load async and don't affect the rendered output, and local baseline generation runs
+      // without them.
       BUILD_ENV: { value: 'production', source: 'workflow', required: true },
       SITE_URL: { value: 'https://kyle.skrinak.com/', source: 'workflow', required: true },
       PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: { value: null, source: 'omitted', required: false },
       PUBLIC_GOOGLE_SITE_VERIFICATION: { value: null, source: 'omitted', required: false }
     },
     'unit-tests': {
-      // Build check on every PR into develop and on pushes to develop and main, the way upstream
+      // Build check on every PR into develop and on pushes to develop, the way upstream
       // AstroPaper's ci.yml builds every PR. Production settings, no analytics tokens:
       // the build only has to succeed, and nothing deploys from it.
       BUILD_ENV: { value: 'production', source: 'workflow', required: true },
@@ -100,22 +102,22 @@ export const ConfigRegistry = {
       PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: { value: null, source: 'omitted', required: false },
       PUBLIC_GOOGLE_SITE_VERIFICATION: { value: null, source: 'omitted', required: false }
     },
-    'main-aws': {
+    'production-deploy': {
       BUILD_ENV: { value: 'production', source: 'workflow', required: true },
       SITE_URL: { value: 'https://kyle.skrinak.com/', source: 'workflow', required: true },
       PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: { value: 'required', source: 'secret', required: true },
-      PUBLIC_GOOGLE_SITE_VERIFICATION: { value: 'required', source: 'secret', required: true }
+      PUBLIC_GOOGLE_SITE_VERIFICATION: { value: null, source: 'omitted', required: false }
     }
   },
 
-  // Astro framework flags set automatically at build time.
-  // NOT workflow env vars — cannot be set or overridden via workflow `env:` blocks.
+  // Astro sets these framework flags at build time. They are NOT workflow env
+  // vars: workflow `env:` blocks can't set or override them.
   buildFlags: {
     'import.meta.env.PROD': {
-      'local-develop': false,    // astro dev: always false
-      'pr-visual-check': true,     // astro build: always true
-      'unit-tests': true,          // astro build: always true
-      'main-aws': true             // astro build: always true
+      'local-develop': false,        // astro dev: always false
+      'pr-visual-check': true,       // astro build: always true
+      'unit-tests': true,            // astro build: always true
+      'production-deploy': true      // astro build: always true
     }
   },
 
@@ -128,16 +130,17 @@ export const ConfigRegistry = {
     },
     googleSiteVerification: {
       // Upstream's method: no import.meta.env.PROD gate. The tag renders in any
-      // build that sets the variable, and only main-aws sets it.
+      // build that sets the variable, and no workflow sets it: a DNS TXT record
+      // verifies the domain in Google Search Console.
       gating: 'userConfig.site.googleVerification || PUBLIC_GOOGLE_SITE_VERIFICATION',
       location: 'src/config.ts',
-      testPolicy: 'Not tested separately; only main-aws sets the variable',
+      testPolicy: 'No separate test; no workflow sets the variable',
       testLocation: null
     }
   },
 
   deployment: {
-    'main-aws': {
+    'production-deploy': {
       platform: 'AWS S3 + CloudFront',
       mechanism: 'OIDC authentication + AWS CLI',
       location: '.github/workflows/production-deploy.yml',
@@ -148,10 +151,10 @@ export const ConfigRegistry = {
         AWS_S3_BUCKET: { value: 'required', source: 'github-var', location: '.github/workflows/production-deploy.yml' },
         AWS_CLOUDFRONT_DISTRIBUTION_ID: { value: 'required', source: 'github-var', location: '.github/workflows/production-deploy.yml' }
       },
-      // Deliberately a sibling of `variables`, not a member of it: validate.mjs
+      // A sibling of `variables`, not a member of it: validate.mjs
       // cross-checks every key under `variables` against `vars.*` usage in the
-      // workflow, and these are not workflow variables. The function is shipped
-      // by hand from a developer machine, not by production-deploy.yml.
+      // workflow, and these are not workflow variables. The function ships by
+      // hand from a developer machine, not through production-deploy.yml.
       edgeFunction: {
         name: 'Redirect_Trailing_Slash',
         distributionId: 'E1YF7GVLAW8XON',
@@ -165,10 +168,10 @@ export const ConfigRegistry = {
           'rewrite trailing-slash paths to index.html for the S3 origin',
           '301 legacy Jekyll and pre-rename URLs to their current locations'
         ],
-        notes: 'Vendored into the repo so the function is not console-only. CloudFront allows one function per event type, so legacy redirects live inside this function rather than a second one. Published source is capped at 10 KB including comments; deploy.sh enforces that before staging. Runs ahead of the cache, so publishing takes effect with no invalidation.'
+        notes: 'The repo vendors the function, so it is not console-only. CloudFront allows one function per event type, so legacy redirects live inside this function rather than a second one. CloudFront caps published source at 10 KB, comments included; deploy.sh enforces that before staging. Runs ahead of the cache, so publishing takes effect with no invalidation.'
       },
-      // Sibling of `variables` for the same reason as edgeFunction: managed by
-      // hand from a developer machine, not by production-deploy.yml.
+      // Sibling of `variables` for the same reason as edgeFunction: its changes
+      // go out by hand from a developer machine, not through production-deploy.yml.
       accessLogging: {
         type: 'CloudFront standard logging (legacy, S3 delivery)',
         distributionId: 'E1YF7GVLAW8XON',
@@ -178,16 +181,16 @@ export const ConfigRegistry = {
         retentionDays: 30,
         manageWith: 'infra/cloudfront/enable-logging.sh (--apply to enable, --disable to turn off, --verify to check)',
         tests: 'tests/unit/cloudfront-enable-logging.test.mjs',
-        notes: 'Temporary. Enabled 2026-10-12 to give a server-side record of Googlebot requests after Search Console failed validation of "Redirect error" for five legacy 301s (listed in the script header); turn off with --disable once the cause is found. Issue #376 is background on the earlier redirect work and does not track this logging. Dedicated bucket, never the site bucket: the deploy sync would delete or publish log files. Logs hold visitor IPs and user agents. Disable logging before deleting the bucket, or a third party could claim the bucket name and receive the logs.'
+        notes: 'Off. Logging ran from 2026-10-12 to give a server-side record of Googlebot requests after Search Console failed validation of "Redirect error" for five legacy 301s (the script header lists them). The log bucket stays; --apply turns logging back on, and --verify shows the current state. Issue #376 is background on the earlier redirect work and does not track this logging. Dedicated bucket, never the site bucket: the deploy sync would delete or publish log files. Logs hold visitor IPs and user agents. Before deleting the bucket, confirm with --verify that logging is off, or a third party could claim the bucket name and receive the logs.'
       }
     },
   },
 
   // Documentation only — not part of the astro.config.ts env schema, since
-  // these vars are read by standalone Node scripts (scripts/migrate-notion-post.mjs,
-  // scripts/notion-writeback.mjs), never by astro build/dev. config/validate.mjs
-  // does still enforce their usage via the testEnvVars allowlist, and
-  // notion-migrate.yml is intentionally excluded from WORKFLOW_TO_ENV_MAP
+  // standalone Node scripts (scripts/migrate-notion-post.mjs,
+  // scripts/notion-writeback.mjs) read these vars, never astro build/dev.
+  // config/validate.mjs still enforces their usage via the testEnvVars
+  // allowlist, and WORKFLOW_TO_ENV_MAP leaves out notion-migrate.yml
   // (it never runs `npm run build:ci`).
   externalServices: {
     notion: {

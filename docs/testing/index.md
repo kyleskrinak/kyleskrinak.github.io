@@ -28,7 +28,7 @@ This section covers testing strategies, test runs, and quality validation for th
 - **Test suite**: `tests/analytics/analytics-privacy.spec.ts` - Cloudflare Analytics privacy compliance
 - Validates respect for Do Not Track (DNT) signals
 - Ensures Global Privacy Control (GPC) compliance
-- Confirms analytics load only in production builds when a token is configured
+- Confirms analytics load only in production builds that have a token
 
 ### SEO & Sitemap Testing
 - **Test suites**:
@@ -45,13 +45,9 @@ This section covers testing strategies, test runs, and quality validation for th
 - See [Link Checking Guide](../link-checking.md) for details
 
 ### Performance Testing
-- **Lighthouse Reports** - Performance auditing (reports saved to `lighthouse-reports/` directory, gitignored)
+- **Lighthouse Reports** - Performance auditing (save reports in `lighthouse-reports/`, which git ignores)
 - Generate reports: Run Lighthouse against production (`kyle.skrinak.com`), not `kyleskrinak.github.io`, which serves only a redirect stub
 - View historical trends in local `lighthouse-reports/` directory after running audits
-
-## Test Results
-
-- **[Test Findings](./findings.md)** - Latest test run results and issues
 
 ## Running Tests
 
@@ -71,7 +67,3 @@ cross-env PLAYWRIGHT_TEST_BASE_URL=https://kyle.skrinak.com npm run test:seo
 ```
 
 See [Testing Guide](../../tests/README.md) for detailed instructions.
-
----
-
-Quality assurance is critical before launch. Use these tests to catch issues early!

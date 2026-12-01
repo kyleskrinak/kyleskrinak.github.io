@@ -1,39 +1,39 @@
 # Project Context
 
 ## Key Files
-- Design assets: `design/` (graphic source files, not deployed)
+- Design assets: `design/` (graphic source files; the build leaves them out)
 
 ## Forbidden Directories
 DO NOT read or reference files in:
 - `node_modules/`, `vendor/`, `.git/`
 - `dist/`, `build/`, `coverage/`
-- `docs/` (unless specifically requested — exception: the resume reads named in `.claude/rules/resume-source.md` are always in scope)
+- `docs/` (unless Kyle asks for them — exceptions: the resume reads that `.claude/rules/resume-source.md` names, and the change-time search in Verification Protocol step 1 with the fixes to its hits, are always in scope)
 - `*.log`, `*.lock`, package-lock.json
 
 ---
 
 # Working Rules
 
-The general working rules (Following Instructions, the Blocker Resolution Protocol, Communication Style and Instruction Precedence) live in `~/.claude/CLAUDE.md`, which loads in every project. This file adds the repo's own rules.
+The general working rules (Following Instructions, the Blocker Resolution Protocol, Communication Style, and Instruction Precedence) live in `~/.claude/CLAUDE.md`, which loads in every project. This file adds the repo's own rules.
 
 **Standing exception to the approval gates:** the post-promotion sync (Git Workflow) runs automatically, without a request, whenever a sync is pending and the current branch is `develop`.
 
 ---
 
 ## Development Philosophy
-- **MVP Features** (UI, content, blog posts): simple, hardcode defaults, don't over-engineer.
-- **Infrastructure** (scripts, CI/CD, config): production-grade, configurable, proper error handling, CI/CD-compatible.
+- **MVP Features** (UI, content, and blog posts): keep it simple, hardcode defaults, and don't over-engineer.
+- **Infrastructure** (scripts, CI/CD, and config): production-grade, configurable, CI/CD-compatible, and with proper error handling.
 
 ## Configuration
 
-**Single Source of Truth:** `config/registry.mjs`. After any config change: `npm run config:generate && npm run config:validate`, update workflows, commit together.
+**Single Source of Truth:** `config/registry.mjs`. After any config change, run `npm run config:generate && npm run config:validate`, update the workflows, and commit them together.
 - **New env var:** add to `astro.config.ts` env schema + registry + affected workflows, then validate.
 - **URL change:** update registry + workflows + the `astro-paper.config.ts` fallback; validate.
-- **Where settings live:** theme settings in `astro-paper.config.ts` (upstream's file, read through upstream's `src/config.ts`); site-only constants in `src/site-config.ts`.
+- **Where settings live:** theme settings in `astro-paper.config.ts` (upstream's file, which upstream's `src/config.ts` reads); site-only constants in `src/site-config.ts`.
 
 ## Upstream Theme (AstroPaper)
 
-The site merges upstream AstroPaper with git; `UPSTREAM.md` holds the update procedure, the conflict rules and the departures table. In a file that also exists upstream, make additions only. Replacing an upstream mechanism needs Kyle's approval, a `SITE-OVERRIDE: <what>` comment on the line above the change, and an `UPSTREAM.md` row.
+The site merges upstream AstroPaper with git; `UPSTREAM.md` holds the update procedure, the conflict rules, and the departures table. In a file that also exists upstream, make additions only. Replacing an upstream mechanism needs Kyle's approval, a `SITE-OVERRIDE: <what>` comment on the line above the change, and an `UPSTREAM.md` row.
 
 ## Git Workflow
 
@@ -68,9 +68,9 @@ PR review fixes go to the **PR's HEAD branch**, not develop. "Update X" means ed
 
 After any code change:
 
-1. **Search ALL instances** — `grep -rn "pattern" src/ scripts/ tests/ public/ config/` before and after; must reach zero results.
-2. **Check docs and interacting systems** — read implementation first, not docs. Verify docs match code. Changed code → check docs/tests/configs; removed tool → grep all files.
-3. **Quality gates before push** — `npm run build && npm run check:links && npm run test:visual:docker` (all must pass). Run visual tests via the Docker variant, never the bare `test:visual` — baselines are Docker/CI-rendered, and running natively on macOS produces font-rendering pixel diffs that look like regressions but aren't. New blog post exceptions: canonical URL 404 (resolves on deploy) and listing-page height diffs are expected (update baselines with `npm run test:visual:baseline:docker` — ask first); other failures are real. **Docs-only changes** (docs/, README.md): build required; link check and visual optional for trivial edits. Page weight is monitored nightly against production (real uncompressed bytes, 512KB Club methodology, including third-party trackers; transfer bytes also reported) via `weightwatch.yml` — not a push gate; see `scripts/check-live-weight.mjs`.
+1. **Search ALL instances** — `git grep -n --untracked "pattern" -- . ':!package-lock.json'` before and after; must reach zero results outside history and posts. Run the same search over the review agents in `~/.claude/agents/` and the project memory, which live outside the repo.
+2. **Check docs and interacting systems** — read implementation first, not docs. Verify docs match code. Changed code → check docs/tests/configs; removed tool → run step 1's search for its name.
+3. **Quality gates before push** — `npm run build && npm run check:links && npm run test:visual:docker` (all must pass). Run visual tests via the Docker variant, never the bare `test:visual` — Docker and CI render the baselines, and a native macOS run produces font-rendering pixel diffs that look like regressions but aren't. New blog post exceptions: expect a canonical URL 404 (it resolves on deploy) and listing-page height diffs (update baselines with `npm run test:visual:baseline:docker` — ask first); other failures are real. **Docs-only changes** (docs/, README.md): the build must pass; the link check and visual tests are optional for trivial edits. `weightwatch.yml` monitors page weight nightly against production (real uncompressed bytes, 512KB Club methodology, including third-party trackers; it also reports transfer bytes) — not a push gate; see `scripts/check-live-weight.mjs`.
 4. Before committing, report a one-line summary of what you searched and what you fixed.
 
 ## Coding Rules
@@ -83,11 +83,11 @@ After any code change:
 
 **Web performance:** Always include `width`/`height` on images (including SVGs) for CLS prevention. `sizes` attribute must match actual container width, not viewport.
 
-**Post slugs:** `getPostUrl()` (`src/utils/getPostPaths.ts`) builds the URL from `post.id` without lowercasing it, and S3 keys are case-sensitive — a mixed-case post directory 404s in production and on Linux CI even though macOS hides it. Enforced by `tests/unit/post-slug-case.test.mjs`.
+**Post slugs:** `getPostUrl()` (`src/utils/getPostPaths.ts`) builds the URL from `post.id` without lowercasing it, and S3 keys are case-sensitive — a mixed-case post directory 404s in production and on Linux CI even though macOS hides it. `tests/unit/post-slug-case.test.mjs` enforces it.
 
 ## Review Response Protocol
 
-Fix the **pattern** (all instances of the same issue class), not just the one flagged line. When removing a tool, grep `docs/`, `README.md`, `tests/` for references and update every one. For workflow changes, verify conditional logic — `continue-on-error` + `if: failure()` won't fire as expected; capture exit codes explicitly. Run the Verification Protocol before committing.
+Fix the **pattern** (all instances of the same issue class), not just the one flagged line. When removing a tool, run Verification step 1's search for its name and update every hit outside history and posts. For workflow changes, verify conditional logic — `continue-on-error` + `if: failure()` won't fire as expected; capture exit codes explicitly. Run the Verification Protocol before committing.
 
 If stuck in 10+ rounds of similar fixes or environment-specific drift: STOP. Propose a root-cause abstraction before addressing individual lines.
 
@@ -97,7 +97,7 @@ If stuck in 10+ rounds of similar fixes or environment-specific drift: STOP. Pro
 ## Instruction Precedence
 
 In addition to the general order in `~/.claude/CLAUDE.md`, infrastructure rules override MVP rules for:
-- Configuration files (astro.config.ts, astro-paper.config.ts, src/site-config.ts)
+- Configuration files (astro.config.ts, astro-paper.config.ts, and src/site-config.ts)
 - Build scripts, CI/CD workflows
 - Test files and test infrastructure
 

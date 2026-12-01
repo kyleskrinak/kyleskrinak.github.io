@@ -11,18 +11,18 @@ import { parse as parseYaml } from 'yaml';
 
 const issues = [];
 
-// Expected default for BUILD_ENV — derived from registry local-develop environment.
+// Expected default for BUILD_ENV — the registry's local-develop environment supplies it.
 // local-develop has no workflow, so its BUILD_ENV value is the schema default.
-// Optional chaining + hardcoded fallback: if the registry path is deleted/renamed,
+// Optional chaining + hardcoded fallback: if someone deletes or renames the registry path,
 // the module still loads and validation reports a mismatch rather than crashing.
 const BUILD_ENV_DEFAULT = ConfigRegistry.environments?.['local-develop']?.BUILD_ENV?.value ?? 'production';
 
-// Read astro.config.ts once at top (used in multiple validations)
+// Read astro.config.ts once at top (several validations use it)
 const astroConfigContent = existsSync('astro.config.ts')
   ? readFileSync('astro.config.ts', 'utf-8')
   : null;
 
-// Extract env schema variable names once (used in multiple validations)
+// Extract env schema variable names once (several validations use them)
 // Look for pattern "varName: envField" in astro.config.ts
 const envSchemaVars = new Set();
 if (astroConfigContent) {
@@ -89,10 +89,10 @@ for (const [name, { gating, location }] of Object.entries(ConfigRegistry.analyti
 
 // Comprehensive workflow validation
 // WORKFLOW_TO_ENV_MAP includes only workflows that run 'npm run build:ci'.
-// Excluded workflows (linkwatch.yml, secrets-check.yml, etc.)
-// are intentionally skipped because they don't perform builds.
+// Validation skips the others (linkwatch.yml, secrets-check.yml, etc.),
+// because they don't run build:ci.
 const WORKFLOW_TO_ENV_MAP = {
-  'production-deploy.yml': 'main-aws',
+  'production-deploy.yml': 'production-deploy',
   'pr-visual-check.yml': 'pr-visual-check',
   'unit-tests.yml': 'unit-tests'
 };
@@ -124,7 +124,7 @@ function extractEnvVars(workflowContent) {
     }
   }
 
-  // No matching step found — collect step names and run commands for diagnostics
+  // No step matched — collect step names and run commands for diagnostics
   const stepInfo = [];
   for (const job of Object.values(workflow.jobs || {})) {
     for (const step of (job.steps || [])) {
@@ -157,7 +157,7 @@ if (existsSync(workflowDir)) {
     const workflowContent = readFileSync(workflowPath, 'utf-8');
     const { found, envVars: actualEnvVars, stepInfo } = extractEnvVars(workflowContent);
     if (!found) {
-      issues.push(`${workflowFile}: no step with 'npm run build:ci' found. Available steps: ${stepInfo.join('; ')}`);
+      issues.push(`${workflowFile}: no step runs 'npm run build:ci'. Available steps: ${stepInfo.join('; ')}`);
       continue;
     }
 
@@ -178,7 +178,7 @@ if (existsSync(workflowDir)) {
       // Validate value consistency: registry and workflow must match
       if (typeof actualValue === 'object') {
         // Secret or var reference — validate source type alignment to catch miswiring
-        // (e.g., using vars.* where secrets.* is expected, or referencing the wrong namespace)
+        // (e.g., using vars.* where the registry expects secrets.*, or referencing the wrong namespace)
         const expectedRefType = registryVar.source === 'secret' ? 'secret'
           : registryVar.source === 'github-var' ? 'var'
           : null;
@@ -198,7 +198,7 @@ if (existsSync(workflowDir)) {
     }
 
     // Check: registry vars present in workflow (except optional vars).
-    // import.meta.env.PROD is in buildFlags (not environments), so no special-case needed.
+    // import.meta.env.PROD is in buildFlags (not environments), so it needs no special case.
     for (const varName of Object.keys(registryEnv)) {
       const registryVar = registryEnv[varName];
       if (registryVar.required === false) continue; // Optional vars may not be in workflow
@@ -239,8 +239,8 @@ if (existsSync(workflowDir)) {
 }
 
 // Verify all WORKFLOW_TO_ENV_MAP entries exist on disk.
-// If a workflow is renamed, its map entry silently becomes unreachable —
-// the environment is no longer validated and drift goes undetected.
+// If someone renames a workflow, its map entry silently stops matching —
+// validation skips the environment, and nothing catches the drift.
 if (existsSync(workflowDir)) {
   for (const workflowFile of Object.keys(WORKFLOW_TO_ENV_MAP)) {
     if (!existsSync(join(workflowDir, workflowFile))) {
@@ -250,7 +250,7 @@ if (existsSync(workflowDir)) {
 }
 
 // Validate astro.config.ts env schema coverage
-// Check each env schema var is documented in at least one registry environment
+// Check that at least one registry environment documents each env schema var
 for (const varName of envSchemaVars) {
   let foundInRegistry = false;
 
@@ -262,7 +262,7 @@ for (const varName of envSchemaVars) {
   }
 
   if (!foundInRegistry) {
-    issues.push(`astro.config.ts env schema declares ${varName} but it's not documented in any registry environment`);
+    issues.push(`astro.config.ts env schema declares ${varName} but no registry environment documents it`);
   }
 }
 
@@ -292,11 +292,11 @@ function findFiles(dir, extensions, results = []) {
 
 // Validate process.env usage against env schema
 // Build-time env vars that MUST be in env schema (envSchemaVars)
-// (used in src/ code that runs during Astro build)
+// (src/ code that runs during the Astro build uses them)
 
 // Env vars allowed outside astro.config.ts env schema.
-// Add here when: (1) only used in scripts/ or tests/, (2) a well-known platform var
-// (NODE_ENV, CI, DISPLAY), or (3) a dev-tool toggle irrelevant to Astro builds.
+// Add here when: (1) only scripts/ or tests/ use it, (2) it's a well-known platform var
+// (NODE_ENV, CI, DISPLAY), or (3) it's a dev-tool toggle irrelevant to Astro builds.
 // Do NOT add Astro build vars here — declare those in astro.config.ts env schema instead.
 const testEnvVars = new Set([
   'NODE_ENV',
@@ -329,11 +329,11 @@ for (const filePath of allFiles) {
   while ((match = processEnvRegex.exec(content)) !== null) {
     const varName = match[1];
 
-    // Files in src/ must use only env schema vars — testEnvVars (dev-tool/test-only)
-    // are not permitted in src/ production code. Declare build-time vars in astro.config.ts.
+    // Files in src/ must use only env schema vars — src/ production code may not use
+    // testEnvVars (dev-tool/test-only). Declare build-time vars in astro.config.ts.
     if (filePath.startsWith('src/')) {
       if (!envSchemaVars.has(varName)) {
-        issues.push(`${filePath} uses process.env.${varName} but it's not declared in astro.config.ts env schema (testEnvVars are not permitted in src/)`);
+        issues.push(`${filePath} uses process.env.${varName} but astro.config.ts env schema doesn't declare it (src/ may not use testEnvVars)`);
       }
     }
     // Files in scripts/ can use test vars too
@@ -348,7 +348,7 @@ for (const filePath of allFiles) {
 // Validate that files use astro:env imports instead of import.meta.env
 // Two-tier approach: strict checks on critical files + comprehensive scan for all files
 //
-// NOTE: astro-paper.config.ts is not scanned: it uses process.env for build-time
+// NOTE: these checks skip astro-paper.config.ts: it uses process.env for build-time
 // fallback logic that runs before Astro env is available.
 // See the hardcoded fallback validation section below and CLAUDE.md for design rationale.
 
@@ -387,7 +387,7 @@ const allSourceFiles = [
 ];
 
 for (const file of allSourceFiles) {
-  // Skip files already checked in tier 1
+  // Skip files that tier 1 already checked
   if (criticalAstroEnvFiles.includes(file)) continue;
 
   const content = readFileSync(file, 'utf-8');
@@ -402,7 +402,7 @@ for (const file of allSourceFiles) {
 //
 // Design decision: astro-paper.config.ts uses process.env with a hardcoded production URL fallback
 // instead of astro:env because it runs at build initialization before Astro env is fully available.
-// pr-visual-check.yml, unit-tests.yml and production-deploy.yml set SITE_URL explicitly; linkwatch.yml and local
+// pr-visual-check.yml, unit-tests.yml, and production-deploy.yml set SITE_URL explicitly; linkwatch.yml and local
 // dev build without it and use the fallback. We validate the literal against the registry to
 // prevent drift. resolveSiteUrl() in scripts/lib/pdf-helpers.mjs holds a second copy of the
 // literal, which this check does not cover.
@@ -412,26 +412,27 @@ if (!existsSync('astro-paper.config.ts')) {
   const configContent = readFileSync('astro-paper.config.ts', 'utf-8');
 
   // Loose regex: tolerates variable renames, || vs ??, and single vs double quotes.
-  // Anchored to https:// URLs to avoid false positives from other fallback expressions.
+  // It matches only http:// or https:// URLs, to avoid false positives from other fallback expressions.
   const prodUrlMatch = configContent.match(/(?:\|\||\?\?)\s*["'](https?:\/\/[^"']+)["']/);
   if (prodUrlMatch === null) {
     issues.push('Failed to extract production URL fallback from astro-paper.config.ts - config format may have changed');
   } else {
     const hardcodedProdUrl = prodUrlMatch[1];
-    const registryProdUrl = ConfigRegistry.environments['main-aws'].SITE_URL.value;
+    const registryProdUrl = ConfigRegistry.environments['production-deploy'].SITE_URL.value;
     if (hardcodedProdUrl !== registryProdUrl) {
       issues.push(`astro-paper.config.ts production URL "${hardcodedProdUrl}" doesn't match registry "${registryProdUrl}"`);
     }
   }
 }
 
-// Validate local-develop.SITE_URL stays in sync with main-aws.SITE_URL.
-// Both represent the same production URL: main-aws sets it explicitly, local-develop
-// reflects the code fallback. If main-aws.SITE_URL changes, this catches the registry drift.
-const mainAwsSiteUrl = ConfigRegistry.environments?.['main-aws']?.SITE_URL?.value;
+// Validate local-develop.SITE_URL stays in sync with production-deploy.SITE_URL.
+// Both represent the same production URL: production-deploy sets it explicitly, and
+// local-develop reflects the code fallback. If production-deploy.SITE_URL changes, this
+// catches the registry drift.
+const prodDeploySiteUrl = ConfigRegistry.environments?.['production-deploy']?.SITE_URL?.value;
 const localDevSiteUrl = ConfigRegistry.environments?.['local-develop']?.SITE_URL?.value;
-if (mainAwsSiteUrl && localDevSiteUrl && mainAwsSiteUrl !== localDevSiteUrl) {
-  issues.push(`Registry local-develop.SITE_URL "${localDevSiteUrl}" doesn't match main-aws.SITE_URL "${mainAwsSiteUrl}" — update local-develop to reflect the effective fallback URL`);
+if (prodDeploySiteUrl && localDevSiteUrl && prodDeploySiteUrl !== localDevSiteUrl) {
+  issues.push(`Registry local-develop.SITE_URL "${localDevSiteUrl}" doesn't match production-deploy.SITE_URL "${prodDeploySiteUrl}" — update local-develop to reflect the effective fallback URL`);
 }
 
 // Validate astro.config.ts env schema BUILD_ENV default against registry.
@@ -451,7 +452,7 @@ if (astroConfigContent) {
 }
 
 // Validate buildFlags coverage: every flag must have an entry for every environment.
-// Missing entries silently render as '-' in generated docs, masking registry gaps.
+// A missing entry silently renders as '-' in the doc that config:generate writes, masking a registry gap.
 const allEnvNames = Object.keys(ConfigRegistry.environments);
 for (const [flagName, flagValues] of Object.entries(ConfigRegistry.buildFlags || {})) {
   for (const envName of allEnvNames) {
@@ -461,11 +462,11 @@ for (const [flagName, flagValues] of Object.entries(ConfigRegistry.buildFlags ||
   }
 }
 
-// Validate generated docs are up to date
-// Uses shared generateDocContent() to ensure validator and generator use identical logic
+// Validate that the environment doc on disk matches the generator's output.
+// The shared generateDocContent() gives the validator and the generator identical logic.
 const docsPath = 'docs/operations/environment-configuration.md';
 if (!existsSync(docsPath)) {
-  issues.push('Generated docs not found. Run: npm run config:generate');
+  issues.push('The environment doc is missing. Run: npm run config:generate');
 } else {
   const expectedDoc = generateDocContent(ConfigRegistry);
   // Normalize line endings before comparing to avoid CRLF/LF false positives
@@ -473,7 +474,7 @@ if (!existsSync(docsPath)) {
   const normalizedExpected = expectedDoc.replace(/\r\n/g, '\n');
 
   if (actualDoc !== normalizedExpected) {
-    issues.push('Generated docs are out of date. Run: npm run config:generate');
+    issues.push('The environment doc is out of date. Run: npm run config:generate');
   }
 }
 

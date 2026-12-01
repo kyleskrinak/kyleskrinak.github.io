@@ -6,7 +6,7 @@ Brief summary of the changes in this PR.
 
 - [ ] Feature (non-breaking change which adds functionality)
 - [ ] Fix (non-breaking change which fixes an issue)
-- [ ] Chore (maintenance, dependencies, configuration)
+- [ ] Chore (maintenance, dependencies, and configuration)
 - [ ] Docs (documentation update)
 - [ ] Breaking change (feature or fix that would cause existing functionality to change)
 
@@ -14,31 +14,30 @@ Brief summary of the changes in this PR.
 
 ### Code Quality
 
-- [ ] Code follows project conventions (ESLint, TypeScript, Prettier).
+- [ ] Code follows project conventions (ESLint, TypeScript, and Prettier).
 - [ ] No hardcoded secrets, tokens, or sensitive data.
 - [ ] Type safety: no `@ts-ignore` without justification.
-- [ ] Comments added for complex logic.
+- [ ] Comments explain complex logic.
 
 ### Testing & Validation
 
 - [ ] Local build succeeds: `npm run build`.
-- [ ] Visual regression tests pass: `npm run test:visual:docker` (automatically runs on PRs to develop).
-- [ ] No new broken links expected (run `npm run check:links` locally; nightly linkwatch will verify after merge).
-- [ ] Console errors checked (no JavaScript errors).
-- [ ] Local preview works: `npx astro preview` (if UI changes).
+- [ ] Visual regression tests pass: `npm run test:visual:docker` (CI runs them on PRs to develop).
+- [ ] `npm run check:links` finds no new broken links (nightly linkwatch checks again after the promotion to `main`).
+- [ ] `npm run test:console` passes (no JavaScript console errors).
+- [ ] Local preview works: `npm run preview` (if UI changes).
 - [ ] CI passes on the PR into `develop` (GitHub Actions).
-- [ ] Environment variables are correctly documented in `.env.example` (if new vars added).
+- [ ] `.env.example` documents each new environment variable (if the change adds one).
 
-### CI Environment
+### Configuration
 
-- [ ] CI environment variables configured (e.g., `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`).
-- [ ] CI build passes without errors.
-- [ ] No TypeScript or linting errors.
+- [ ] A config change follows `CLAUDE.md` (Configuration) and passes `npm run config:validate` (if config changed).
 
 ### Documentation
 
-- [ ] Inline code comments or README updated (if needed).
-- [ ] Deployment or setup impact documented (if applicable).
+- [ ] Inline code comments and the README match the change.
+- [ ] A search for the patterns this change touches finds no stale hits (`CLAUDE.md`, Verification Protocol step 1).
+- [ ] The docs describe any deployment or setup impact.
 
 ### Security & Performance
 
@@ -48,7 +47,7 @@ Brief summary of the changes in this PR.
 
 ## Related Issues
 
-Closes #(issue number) or References #(issue number)
+References #(issue number). Closing keywords (`Closes #N`) go in the promotion PR to `main`; see `docs/operations/gitflow.md`.
 
 ## Additional Context
 

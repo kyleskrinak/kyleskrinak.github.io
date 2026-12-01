@@ -6,9 +6,9 @@
 #   ./infra/cloudfront/enable-logging.sh --apply     create/configure the log bucket, then enable logging on the distribution.
 #   ./infra/cloudfront/enable-logging.sh --disable   turn logging off on the distribution. Leaves the bucket and its logs.
 #   ./infra/cloudfront/enable-logging.sh --verify    read-only: confirm bucket + distribution settings and list recent log files.
-#   Add --yes to --apply or --disable to skip the confirmation prompt (required when not on a terminal).
+#   Add --yes to --apply or --disable to skip the confirmation prompt; a run without a terminal needs it.
 #
-# Environment overrides: LOG_BUCKET, LOG_PREFIX, LOG_RETENTION_DAYS.
+# Environment overrides: LOG_BUCKET, LOG_PREFIX, and LOG_RETENTION_DAYS.
 #
 # WHY THIS EXISTS
 #
@@ -21,46 +21,49 @@
 #   /personal/lorraine-barbara-kubik-skrinak/
 #   /code-presentation/
 #
-# Crawl stats confirmed Googlebot received the 301s, but with logging off
-# there was no server-side record of what each request looked like, so the
-# report could be neither confirmed nor refuted. These logs are that record.
+# Crawl stats confirmed that Googlebot received the 301s, but with logging off
+# the site kept no server-side record of what each request looked like, so
+# nothing could confirm or refute the report. These logs are that record.
 # Background only: GitHub issue #376 covers the earlier Search Console
 # remediation that added these redirects. It does not track this logging.
 #
-# Logging is temporary. It went on 2026-10-12 and comes off with --disable
-# once the cause is found. Logs hold visitor IP addresses and user agents, so
-# the bucket keeps them 30 days. Search Console data lags about 11 days, so
-# pull the log lines for any request it flags as soon as it flags it.
+# Logging ran from 2026-10-12 and is off now; the log bucket stays. Kyle
+# determines whether he has found the fix, and --apply turns logging back on
+# if he needs more records. Logs hold visitor IP addresses and user agents,
+# so the bucket keeps them 30 days. Search Console data lags about 11 days,
+# so while logging runs, pull the log lines for any request it flags as soon
+# as it flags it.
 #
 # WHAT IT CHANGES
 #
 #   S3:          a dedicated bucket, never the site bucket. The deploy syncs the
 #                site bucket, which would delete or publish log files.
-#   CloudFront:  DistributionConfig.Logging only. The update is the config as
-#                read, with .Logging replaced by jq. A backstop check refuses to
-#                send it if anything outside .Logging changed in that step; it
-#                compares jq output to jq output, so it cannot see a change jq
-#                would make to both sides alike.
+#   CloudFront:  DistributionConfig.Logging only. The update sends the config
+#                as the script read it, with jq replacing .Logging. A backstop
+#                check refuses to send it if anything outside .Logging changed
+#                in that step; it compares jq output to jq output, so it cannot
+#                see a change jq would make to both sides alike.
 #
 # Every step is idempotent: re-running --apply against a configured account
 # makes no changes and says so.
 #
-# The bucket has ACLs enabled (ObjectOwnership=BucketOwnerPreferred) because
-# CloudFront standard logging delivers through the awslogsdelivery account's
-# ACL grant, which CloudFront adds to the bucket when logging is enabled.
-# If that grant later goes missing, --apply adds it back, since CloudFront
-# re-adds it only while changing .Logging. Public access stays fully blocked;
-# that grant is not public.
+# --apply turns the bucket's ACLs on (ObjectOwnership=BucketOwnerPreferred),
+# because CloudFront standard logging delivers through the awslogsdelivery
+# account's ACL grant, which CloudFront adds to the bucket when it turns
+# logging on. If that grant later goes missing, --apply adds it back, since
+# CloudFront re-adds it only while it changes .Logging. All four public access
+# block settings stay on; that grant is not public.
 #
 # REVERTING
 #
 # Use --disable, not the config snapshot in .rollback/. The snapshot is a full
-# DistributionConfig; sending it back would also undo any unrelated change made
-# to the distribution since. --disable edits .Logging alone, the same way
-# --apply does. Disable logging before ever deleting the bucket: while
-# logging points at a name nobody owns, anyone who claims that name and grants
-# CloudFront write access receives the site's access logs. --disable leaves
-# the awslogsdelivery grant on the bucket ACL; deleting the bucket removes it.
+# DistributionConfig; sending it back would also undo any unrelated change
+# that anyone has made to the distribution since. --disable edits .Logging
+# alone, the same way --apply does. Disable logging before ever deleting the
+# bucket: while logging points at a name nobody owns, anyone who claims that
+# name and grants CloudFront write access receives the site's access logs.
+# --disable leaves the awslogsdelivery grant on the bucket ACL; deleting the
+# bucket removes it.
 set -euo pipefail
 
 DISTRIBUTION_ID="E1YF7GVLAW8XON"   # kyle.skrinak.com
@@ -69,7 +72,7 @@ LOG_BUCKET="${LOG_BUCKET:-kyle-skrinak-com-cf-logs}"
 LOG_PREFIX="${LOG_PREFIX:-kyle.skrinak.com/}"
 LOG_RETENTION_DAYS="${LOG_RETENTION_DAYS:-30}"
 BUCKET_REGION="us-east-1"
-# Canonical user ID of the awslogsdelivery account (AWS-documented constant).
+# Canonical user ID of the awslogsdelivery account, a constant that AWS documents.
 AWSLOGSDELIVERY_ID="c4c1ede66af53448b93c283ce9448c4ba468c9432aa01d700d3878632f77d2d0"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -81,16 +84,16 @@ usage() {
 
 die() { echo "$*" >&2; exit 1; }
 
-# Set by main from --yes|-y.
+# main sets this from --yes|-y.
 ASSUME_YES=0
-# Set by report: how many items differ from the desired state.
+# report sets this: how many items differ from the desired state.
 REPORT_GAPS=0
 
 confirm() {
   local prompt="$1" reply
   [ "$ASSUME_YES" -eq 1 ] && return 0
   if [ ! -t 0 ]; then
-    echo "Refusing to change the distribution non-interactively. Re-run with --yes if intended." >&2
+    echo "Refusing to change the distribution without a terminal. Re-run with --yes to proceed." >&2
     exit 1
   fi
   printf '%s [y/N] ' "$prompt"
@@ -107,8 +110,8 @@ validate_settings() {
     ''|*[!0-9]*) die "LOG_RETENTION_DAYS must be a positive integer, got '$LOG_RETENTION_DAYS'" ;;
   esac
   [ "$LOG_RETENTION_DAYS" -ge 1 ] || die "LOG_RETENTION_DAYS must be at least 1"
-  # S3 bucket naming rules, restricted to what CloudFront logging accepts
-  # (no dots: a dotted bucket name breaks the *.s3.amazonaws.com TLS wildcard).
+  # S3 bucket naming rules, minus what CloudFront logging rejects (no dots:
+  # a dotted bucket name breaks the *.s3.amazonaws.com TLS wildcard).
   printf '%s' "$LOG_BUCKET" | grep -Eq '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$' \
     || die "LOG_BUCKET '$LOG_BUCKET' is not a valid dot-free S3 bucket name"
   case "$LOG_PREFIX" in
@@ -135,10 +138,10 @@ s3api() {
 }
 
 # Run an AWS read command ($2...). On success print its output. When it fails
-# with the error code $1 (the "never configured" error for that setting),
-# return 3; pass '' for a read that has no such state. Any other failure is
-# fatal: a denied or throttled read must not be taken for "not set" and lead
-# to a write that replaces existing settings.
+# with the error code $1 (the error that setting returns when nobody has set
+# it), return 3; pass '' for a read that has no such state. Any other failure
+# is fatal: the script must not mistake a read that AWS denied or throttled
+# for "not set" and go on to a write that replaces existing settings.
 aws_read() {
   local absent="$1" err out msg
   shift
@@ -153,8 +156,8 @@ aws_read() {
   die "$2 on $LOG_BUCKET failed:$msg"
 }
 
-# Prints "ours" or "missing". Any other outcome is fatal: an unexpected
-# failure must not be read as "missing" and lead to a create.
+# Prints "ours" or "missing". Any other outcome is fatal: the script must not
+# read an unexpected failure as "missing" and go on to a create.
 bucket_state() {
   local acct="$1" out
   if out=$(s3api head-bucket --bucket "$LOG_BUCKET" \
@@ -194,7 +197,7 @@ with_logging() {
   jq --argjson l "$1" '.Logging = $l'
 }
 
-# The grant CloudFront adds to the log bucket's ACL when logging is enabled.
+# The grant CloudFront adds to the log bucket's ACL when it turns logging on.
 delivery_grant_json() {
   jq -n --arg id "$AWSLOGSDELIVERY_ID" \
     '{Grantee: {Type: "CanonicalUser", ID: $id}, Permission: "FULL_CONTROL"}'
@@ -280,7 +283,7 @@ ensure_bucket() {
         --object-ownership BucketOwnerPreferred >/dev/null
       s3api wait bucket-exists --bucket "$LOG_BUCKET" --expected-bucket-owner "$acct"
       ;;
-    ours) echo "  bucket $LOG_BUCKET exists (owned by $acct)" ;;
+    ours) echo "  bucket $LOG_BUCKET exists (account $acct owns it)" ;;
   esac
 
   r=$(check_public_block)
@@ -312,9 +315,9 @@ ensure_bucket() {
   fi
 }
 
-# CloudFront adds the delivery grant only while it changes .Logging, so a grant
-# removed later stays missing with logging already on. Run after
-# ensure_logging: add the grant if CloudFront has not.
+# CloudFront adds the delivery grant only while it changes .Logging, so if
+# someone removes the grant later, it stays missing while logging stays on.
+# Run after ensure_logging: add the grant if CloudFront has not.
 ensure_delivery_grant() {
   local r acl policy
   r=$(check_delivery_grant)
@@ -336,7 +339,7 @@ ensure_logging() {
   local tmp="$1" desired="$2" label="$3" etag stamp snap got want status
   aws cloudfront get-distribution-config --id "$DISTRIBUTION_ID" --output json > "$tmp/current.json"
   etag=$(jq -r '.ETag' "$tmp/current.json")
-  [ -n "$etag" ] && [ "$etag" != null ] || die "no ETag returned for $DISTRIBUTION_ID"
+  [ -n "$etag" ] && [ "$etag" != null ] || die "get-distribution-config returned no ETag for $DISTRIBUTION_ID"
   jq '.DistributionConfig' "$tmp/current.json" > "$tmp/before.json"
   with_logging "$desired" < "$tmp/before.json" > "$tmp/after.json"
 
@@ -397,8 +400,8 @@ report() {
       ;;
   esac
 
-  # Every value is captured before use: a failure inside a "$(...)" that sits
-  # in a command's argument or a [ ] test goes unseen.
+  # Capture every value before using it: set -e misses a failure inside a
+  # "$(...)" that sits in a command's argument or a [ ] test.
   logging=$(aws cloudfront get-distribution-config --id "$DISTRIBUTION_ID" \
               --query 'DistributionConfig.Logging' --output json | jq -S .)
   want=$(desired_logging_json | jq -S .)
@@ -473,7 +476,7 @@ main() {
   if [ "$mode" = disable ]; then
     echo "distribution $DISTRIBUTION_ID ($SITE_ORIGIN):"
     show_logging_change "$disabled"
-    echo "  the bucket s3://$LOG_BUCKET and its logs are left in place."
+    echo "  --disable leaves the bucket s3://$LOG_BUCKET and its logs in place."
     echo
     confirm "Disable access logging on the production distribution?"
     ensure_logging "$tmp" "$disabled" "disabled"

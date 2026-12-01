@@ -19,13 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v5
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: develop
 
       - uses: ./.github/actions/setup-node-build
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - name: Run Notion migration script
         id: migrate
@@ -35,7 +35,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/migrate-notion-post.mjs
 
-      - name: Validate generated post
+      - name: Validate the new post
         if: steps.migrate.outputs.post-url != ''
         run: |
           npm run check:images
@@ -50,7 +50,7 @@ jobs:
           base: develop
           title: "New post from Notion: ${{ steps.migrate.outputs.title }}"
           body: |
-            Auto-migrated from Notion (page `${{ steps.migrate.outputs.notion-page-id }}`).
+            The Notion migration wrote this post from page `${{ steps.migrate.outputs.notion-page-id }}`.
 
             Review content, images, and consider `:::cards` formatting.
             Remove `draft: true` when ready. Future URL: ${{ steps.migrate.outputs.post-url }}
@@ -76,7 +76,7 @@ jobs:
           script: |
             const title = `Notion migration failed: ${{ steps.migrate.outputs.title }}`;
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const body = `Automated Notion → blog post migration failed for this page.\n\nWorkflow run: ${runUrl}\n\nCheck the run logs for the failing step. The Notion page's \`Next Action\` field has been updated to flag the stuck state.`;
+            const body = `Automated Notion → blog post migration failed for this page.\n\nWorkflow run: ${runUrl}\n\nCheck the run logs for the failing step. The next step sets the Notion page's \`Next Action\` field to flag the stuck state.`;
 
             const { owner, repo } = context.repo;
             const openIssues = await github.paginate(github.rest.issues.listForRepo, {
@@ -86,8 +86,8 @@ jobs:
               per_page: 100,
             });
             // issues.listForRepo returns both issues and pull requests;
-            // exclude PRs so a same-titled PR isn't mistaken for the
-            // tracking issue and commented on instead.
+            // exclude PRs so the step doesn't mistake a PR with the same title
+            // for the tracking issue and comment on it instead.
             const existing = openIssues.find((issue) => !issue.pull_request && issue.title === title);
 
             if (existing) {

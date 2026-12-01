@@ -1,7 +1,5 @@
 # Troubleshooting Guide
 
-> ⚠️ **This document is a placeholder. For immediate help, see the deployment guide.**
-
 ## Quick Links
 
 For specific troubleshooting scenarios, see:
@@ -13,7 +11,7 @@ For specific troubleshooting scenarios, see:
 - [Link Checking Guide](../link-checking.md) - Two-tier link validation setup and common issues
 
 ### Visual Regression Issues
-- [Visual Regression Guide](../testing/visual-regression.md#troubleshooting) - Baseline issues, diff viewing
+- [Visual Regression Guide](../testing/visual-regression.md#commands) - Baseline updates and the HTML report
 
 ### Configuration Issues
 - [Build Configuration Guide](./build-configuration.md) - Pagefind setup, composite actions
@@ -39,12 +37,11 @@ For specific troubleshooting scenarios, see:
 # Visual regression - regenerate baseline matching CI's Ubuntu font rendering (use before committing)
 npm run test:visual:baseline:docker
 
-# Link validation - check htmltest is installed
+# Link validation - confirm htmltest is on your PATH
 htmltest --version
 
-# Console errors - check dev server is running
-npm run dev  # Terminal 1
-npm run test:console  # Terminal 2
+# Console errors - Playwright builds the site and starts its own preview server
+npm run test:console
 ```
 
 ### Workflow Failures
@@ -53,22 +50,6 @@ npm run test:console  # Terminal 2
 
 **Solutions**:
 1. Check workflow logs in Actions tab
-2. Verify Cloudflare analytics tokens (use `secrets-check.yml` workflow for token presence check)
+2. Verify the Cloudflare analytics token (the `secrets-check.yml` workflow checks that the secret holds a value)
 3. Check AWS credentials and permissions
 4. See [Deployment Guide](./deployment.md#troubleshooting)
-
-## Future Content
-
-This document will eventually include:
-- Detailed error messages and solutions
-- Common development environment issues
-- Debugging procedures
-- Performance troubleshooting
-- Security issue resolution
-- Integration troubleshooting (Cloudflare, AWS, etc.)
-
-For current issues, check:
-- [Deployment Guide](./deployment.md)
-- [Build Configuration](./build-configuration.md)
-- [GitFlow Workflow](./gitflow.md)
-- Project [GitHub Issues](https://github.com/kyleskrinak/kyleskrinak.github.io/issues)
