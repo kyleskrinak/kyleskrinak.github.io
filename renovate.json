@@ -1,11 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Renovate groups routine bumps by ecosystem (minor and patch only). Major bumps fall through to Renovate's default and open as individual PRs. The 'typescript' group takes patches only: TS minor releases can ship subtle type-system changes, so minor TS bumps open as individual PRs too. `@astrojs/check` minor bumps match `@astrojs/**` and join astro-ecosystem; only its patches join the 'typescript' group. The 'utilities' group's `lodash.*` glob matches per-method packages like `lodash.kebabcase` but NOT the bare `lodash` package (no dot); if someone adds `lodash`, either extend matchPackageNames or expect it to open as an individual PR. baseBranchPatterns: develop combined with useBaseBranchConfig: merge so Renovate reads this config from develop in addition to main (the GitHub default branch). Security PRs (vulnerabilityAlerts) target develop too with minimumReleaseAge: 0 — they still reach main through a promotion, and a critical or high advisory gets a promotion right away. enabledManagers lists npm only, so Renovate opens no PRs against the Dockerfile base image or the GitHub Actions; those take manual bumps. vulnerabilityAlerts only works while the repo's Dependabot alerts setting is ON (Renovate reads those alerts); Dependabot security updates stay OFF so Dependabot does not open its own PRs against main. osvVulnerabilityAlerts is a second, independent source (OSV database) but covers direct dependencies only. lockFileMaintenance regenerates package-lock.json weekly so transitive dependencies move forward; with minimumReleaseAge set, Renovate passes npm --before so the new lockfile resolves only versions at least 7 days old. The last packageRule gives lockFileMaintenance prPriority 10 (Renovate accepts prPriority only inside packageRules), and lockFileMaintenance uses the global Monday window, because by default Renovate sorts lock file maintenance after every other update and confines it to before 4am, so routine bumps took both PR slots the hourly limit (prHourlyLimit, default 2) allows and the job never ran. Security PRs still sort ahead of it. npmrc sets allow-remote=all for Renovate's npm runs only: under npm 12's default (allow-remote=none), npm rejects the registry tarball of any package that declares bundleDependencies (such as @tailwindcss/oxide-wasm32-wasi) during --package-lock-only, so lock file maintenance and tailwind bumps fail with EALLOWREMOTE and Renovate opens no PR (npm/cli#9800). Git doesn't track the repo's .npmrc, so this value is the whole .npmrc Renovate sees; local and CI installs keep npm 12's default. Remove this line once npm ships a fix for #9800.",
+  "description": "Renovate groups routine bumps by ecosystem (minor and patch only). Major bumps fall through to Renovate's default and open as individual PRs. The 'typescript' group takes patches only: TS minor releases can ship subtle type-system changes, so minor TS bumps open as individual PRs too. `@astrojs/check` minor bumps match `@astrojs/**` and join astro-ecosystem; only its patches join the 'typescript' group. The 'utilities' group's `lodash.*` glob matches per-method packages like `lodash.kebabcase` but NOT the bare `lodash` package (no dot); if someone adds `lodash`, either extend matchPackageNames or expect it to open as an individual PR. baseBranchPatterns: develop and useBaseBranchConfig: merge together make Renovate read this config from develop in addition to main (the GitHub default branch). Security PRs (vulnerabilityAlerts) target develop too with minimumReleaseAge: 0 — they still reach main through a promotion, and a critical or high advisory gets a promotion right away. enabledManagers lists npm only, so Renovate opens no PRs against the Dockerfile base image or the GitHub Actions; those take manual bumps. vulnerabilityAlerts only works while the repo's Dependabot alerts setting is ON (Renovate reads those alerts); Dependabot security updates stay OFF so Dependabot does not open its own PRs against main. osvVulnerabilityAlerts is a second, independent source (OSV database) but covers direct dependencies only. lockFileMaintenance regenerates package-lock.json weekly so transitive dependencies move forward; because this config sets minimumReleaseAge, Renovate passes npm --before so the new lockfile resolves only versions at least 7 days old. The last packageRule gives lockFileMaintenance prPriority 10 (Renovate accepts prPriority only inside packageRules), and lockFileMaintenance uses the global Monday window, because by default Renovate sorts lock file maintenance after every other update and confines it to before 4am, so routine bumps took both PR slots the hourly limit (prHourlyLimit, default 2) allows and the job never ran. Security PRs still sort ahead of it. npmrc sets allow-remote=all for Renovate's npm runs only: under npm 12's default (allow-remote=none), npm rejects the registry tarball of any package that declares bundleDependencies (such as @tailwindcss/oxide-wasm32-wasi) during --package-lock-only, so lock file maintenance and tailwind bumps fail with EALLOWREMOTE and Renovate opens no PR (npm/cli#9800). Git doesn't track the repo's .npmrc, so this value is the whole .npmrc Renovate sees; local and CI installs keep npm 12's default. Remove this line once npm ships a fix for #9800.",
   "extends": ["config:recommended"],
   "enabledManagers": ["npm"],
-  "baseBranchPatterns": [
-    "develop"
-  ],
+  "baseBranchPatterns": ["develop"],
   "useBaseBranchConfig": "merge",
   "schedule": ["before 9am on Monday"],
   "timezone": "America/New_York",
@@ -16,8 +14,10 @@
   "commitMessageAction": "bump",
   "commitMessageTopic": "{{depName}}",
   "commitMessageExtra": "{{currentVersion}} → {{newVersion}}",
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Renovate Dependency Dashboard",
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Renovate Dependency Dashboard"
+  },
   "minimumReleaseAge": "7 days",
   "vulnerabilityAlerts": {
     "minimumReleaseAge": "0 days",
@@ -37,7 +37,12 @@
     },
     {
       "groupName": "testing",
-      "matchPackageNames": ["@playwright/test", "playwright", "pagefind", "@pagefind/**"],
+      "matchPackageNames": [
+        "@playwright/test",
+        "playwright",
+        "pagefind",
+        "@pagefind/**"
+      ],
       "matchUpdateTypes": ["minor", "patch"]
     },
     {
