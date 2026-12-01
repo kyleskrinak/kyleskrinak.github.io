@@ -20,7 +20,7 @@ Key features include:
 
 ## Architecture Overview
 
-Coming soon - detailed diagram and explanation of system architecture.
+See [Architecture Overview](./architecture.md) for the high-level architecture and the data flow.
 
 ---
 

@@ -5,42 +5,42 @@
 # Usage:
 #   ./scripts/visual-test.sh local              # Local, host fonts (macOS shows false diffs; use docker)
 #   ./scripts/visual-test.sh production         # Test production
-#   ./scripts/visual-test.sh baseline           # Create/update baselines from local (guarded; see ALLOW_NATIVE_BASELINE)
+#   ./scripts/visual-test.sh baseline           # Create/update baselines from local (refuses on a non-Linux host; see ALLOW_NATIVE_BASELINE)
 #   ./scripts/visual-test.sh docker             # Test against a container matching CI's OS/fonts
 #   ./scripts/visual-test.sh docker-baseline    # Create/update baselines from that container
 #
-# Any arguments after the mode are forwarded to Playwright, so
+# The script forwards any arguments after the mode to Playwright, so
 # `./scripts/visual-test.sh docker --grep home` filters as it would directly.
 #
 # Why docker/docker-baseline: pr-visual-check.yml runs on ubuntu-latest, which
-# rasterizes the site's web font differently from macOS. Baselines committed from a
-# bare `npm run test:visual:baseline` on macOS will consistently fail CI's pixel
+# rasterizes the site's web font differently from macOS. Baselines that a bare
+# `npm run test:visual:baseline` writes on macOS will consistently fail CI's pixel
 # comparison even with no real visual change. These modes run the same test through the official
-# Playwright Docker image (matched to the installed @playwright/test version, on the
-# Ubuntu codename CI currently uses) so committed baselines are pixel-consistent with CI.
+# Playwright Docker image (its tag matches the installed @playwright/test version, on the
+# Ubuntu codename CI currently uses), so the baselines in the repo match CI pixel for pixel.
 
 set -e
 
-# Every path below is anchored to the repository root rather than $PWD, so the
-# script behaves the same whether it is invoked from the repo root or elsewhere.
+# Every path below anchors to the repository root rather than $PWD, so the
+# script behaves the same whether you run it from the repo root or elsewhere.
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$REPO_ROOT"
 
-# The port this run's preview binds. Defined in tests/test-utils.ts (which
-# documents the repo's port allocation); mirrored here because a shell script
-# cannot import TypeScript. Keep the two in sync.
+# The port this run's preview binds. tests/test-utils.ts defines it (and
+# documents the repo's port allocation), and this line mirrors it because a shell
+# script cannot import TypeScript. Keep the two in sync.
 #
 # Deliberately not "${PREVIEW_PORT:-4322}". The port Playwright actually binds
 # comes from the TypeScript constant, which reads no environment variable, so an
-# override honoured here alone would guard one port while the run took another --
+# override that only this line honoured would guard one port while the run took another --
 # and a guard that reports "clear" about the wrong port is worse than no guard.
 # Making this configurable means wiring both files, not just this line.
 PREVIEW_PORT=4322
 
 # Astro detaches `astro preview` into a background process when it detects an
-# agent session (am-i-vibing, keyed on CLAUDECODE among others). A detached
+# agent session (am-i-vibing, which checks CLAUDECODE among other variables). A detached
 # server outlives the run that started it, and every later run then dies on the
-# lock described below. Only an *unset* variable enables that detection -- any
+# lock that the next block describes. Only an *unset* variable enables that detection -- any
 # value, 0 included, turns it off -- so exporting it here keeps previews in the
 # foreground, where they die with the command that started them.
 export ASTRO_PREVIEW_BACKGROUND=0
@@ -48,28 +48,28 @@ export ASTRO_PREVIEW_BACKGROUND=0
 # Astro records a running preview server in .astro/preview.json and refuses to
 # start a second one. Two things about that refusal drive the guard below:
 #
-#   1. It is keyed on the recorded PID, not the port. A preview on *any* port
+#   1. It keys on the recorded PID, not the port. A preview on *any* port
 #      stops this run from starting one on $PREVIEW_PORT.
 #   2. It exits 0 without binding anything, printing only "Preview server
 #      already running at ...". Playwright's webServer therefore sees a command
 #      that succeeded, waits out its full 180s timeout on a port nobody is
 #      serving, and reports that timeout instead of the real cause.
 #
-# So a live preview must be reported here, by port, with the reason -- never
-# passed through silently. Staleness is decided by probing the recorded port:
+# So this script must report a live preview here, by port, with the reason --
+# never pass it through silently. A probe of the recorded port decides staleness:
 # if nothing answers, no server exists and the record is safe to remove
 # whatever port it names, and removing it is what releases the PID lock.
 
-# Is anything listening on $1? The port arrives through the environment rather
-# than being pasted into the program text — it comes out of a file, and file
+# Is anything listening on $1? The port arrives through the environment, and the
+# script never pastes it into the program text — it comes out of a file, and file
 # contents must never reach node as source code.
 #
-# Both loopback families are probed because the server's is not knowable from
-# here: playwright.config.ts starts `astro preview --host localhost`, and Node
+# The probe tries both loopback families because this script can't know which
+# one the server uses: playwright.config.ts starts `astro preview --host localhost`, and Node
 # resolves localhost with verbatim DNS ordering, which on macOS can put ::1
 # first. A v4-only probe would call a live v6 server dead, delete its record,
 # and hand the run the EADDRINUSE failure this guard exists to prevent. Live on
-# either address means the port is taken; only when every family refuses (or an
+# either address means something holds the port; only when every family refuses (or an
 # unsupported family errors immediately) is the record stale.
 preview_port_is_live() {
   PROBE_PORT="$1" node -e "
@@ -115,7 +115,7 @@ prepare_host_preview_port() {
   # No usable port means there is nothing to probe, so whether a server is live
   # is unknown. Deleting the record on a guess would let the run proceed into a
   # port-already-in-use failure that is harder to read than this message, so
-  # stop and let the operator decide -- the file is disposable and gitignored.
+  # stop and let the operator decide -- the file is disposable, and git ignores it.
   if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
     echo "Preview record $record carries no usable port, so this cannot tell whether" >&2
     echo "a preview server is still running. Inspect it, then remove it if it is stale:" >&2
@@ -147,9 +147,9 @@ prepare_host_preview_port() {
 }
 
 ENVIRONMENT=${1:-local}
-# Everything after the mode is forwarded verbatim to Playwright, preserving the
-# `npm run test:visual:baseline -- --grep foo` interface these scripts had before
-# they were routed through this wrapper.
+# The script forwards everything after the mode verbatim to Playwright, preserving
+# the `npm run test:visual:baseline -- --grep foo` interface these scripts had before
+# this wrapper took them over.
 shift $(( $# > 0 ? 1 : 0 ))
 PLAYWRIGHT_ARGS=("$@")
 
@@ -189,15 +189,15 @@ run_in_docker() {
   echo "🐳 Running visual tests in Docker (${image}) — fonts/rendering match the CI runner"
 
   # -v /app/node_modules shadows the bind-mounted host node_modules with a container-only
-  # volume, so `npm ci` installs Linux-native binaries (e.g. sharp) without touching the
-  # host's macOS node_modules. CI=true mirrors playwright.config.ts's CI branch (workers=1,
-  # retries=2, list reporter) for output parity with the actual gate.
+  # volume, so `npm ci --ignore-scripts` installs Linux-native binaries (e.g. sharp) without
+  # touching the host's macOS node_modules. CI=true mirrors playwright.config.ts's CI branch
+  # (workers=1, retries=2, and the list reporter) for output parity with the actual gate.
   #
   # -v /app/.astro shadows the state directory the same way, and is why these modes need
   # no preview-record guard at all. A PID means nothing across the namespace boundary in
   # either direction: without this, a containerised astro writes a container PID into the
   # host's record, and judges a live *host* server's record stale and unlinks it through
-  # the bind mount. The volume starts empty rather than seeded, so the container does a
+  # the bind mount. The volume starts empty, and nothing seeds it, so the container does a
   # cold content-layer build -- which is exactly CI's state from a fresh checkout, making
   # these runs more faithful to the gate, not less.
   docker run --rm \
@@ -207,7 +207,7 @@ run_in_docker() {
     -w /app \
     -e CI=true \
     "$image" \
-    bash -c "npm ci && $test_command"
+    bash -c "npm ci --ignore-scripts && $test_command"
 }
 
 # Only the modes that start their own preview server on this host call
@@ -232,9 +232,9 @@ case $ENVIRONMENT in
     ;;
 
   baseline)
-    # Baselines are compared against CI's Ubuntu rendering, so snapshots written by a
-    # bare (host-rendered) run are only ever correct on a Linux host matching CI. On
-    # any other host they overwrite committed files with pixels that CI will reject.
+    # CI compares each snapshot with its Ubuntu rendering, so snapshots that a bare run
+    # renders on the host are correct only on a Linux host that matches CI. On
+    # any other host they overwrite the repo's files with pixels that CI will reject.
     # Refuse by default; ALLOW_NATIVE_BASELINE=1 is the deliberate escape hatch.
     # A Linux host already matches CI's rendering, so it needs no override -- the same
     # exception guardActive() makes in tests/snapshot-guard.ts. Refuse only elsewhere.
@@ -242,7 +242,7 @@ case $ENVIRONMENT in
       if [ "${ALLOW_NATIVE_BASELINE:-}" != "1" ]; then
         echo "Refusing to write baselines from a $(uname -s) host." >&2
         echo "" >&2
-        echo "Committed baselines must match CI's Ubuntu rendering. Use:" >&2
+        echo "Baselines in the repo must match CI's Ubuntu rendering. Use:" >&2
         echo "  ./scripts/visual-test.sh docker-baseline" >&2
         echo "" >&2
         echo "To override anyway (only correct on a Linux host matching CI):" >&2
@@ -253,12 +253,12 @@ case $ENVIRONMENT in
     fi
     prepare_host_preview_port
     echo "📸 Creating/updating baselines from LOCAL dev"
-    # =changed is spelled out because --update-snapshots takes an *optional* mode: a
+    # The command spells out =changed because --update-snapshots takes an *optional* mode: a
     # bare flag would swallow a following positional filter as its mode, so
     # `... baseline tests/visual/foo.spec.ts` would exit on an invalid mode instead of
     # updating that one test. 'changed' is Playwright's own preset for the bare flag.
     npm run test:visual -- --update-snapshots=changed "${PLAYWRIGHT_ARGS[@]}"
-    echo "✓ Baselines updated in tests/visual/visual-regression.spec.ts-snapshots/"
+    echo "✓ Updated the baselines in tests/visual/visual-regression.spec.ts-snapshots/"
     ;;
 
   docker)
@@ -269,7 +269,7 @@ case $ENVIRONMENT in
     echo "📸 Creating/updating baselines via Docker (Ubuntu, matches CI)"
     # Explicit mode for the same reason as the native baseline path above.
     run_in_docker " --update-snapshots=changed"
-    echo "✓ Baselines updated in tests/visual/visual-regression.spec.ts-snapshots/ (Ubuntu-rendered)"
+    echo "✓ Updated the baselines in tests/visual/visual-regression.spec.ts-snapshots/ (Ubuntu rendering)"
     ;;
 
   compare)
@@ -283,12 +283,12 @@ case $ENVIRONMENT in
     echo "Usage:"
     echo "  ./scripts/visual-test.sh local              # Local, host fonts (macOS shows false diffs; use docker)"
     echo "  ./scripts/visual-test.sh production         # Test production (kyle.skrinak.com)"
-    echo "  ./scripts/visual-test.sh baseline           # Create/update baselines (guarded; see ALLOW_NATIVE_BASELINE)"
+    echo "  ./scripts/visual-test.sh baseline           # Create/update baselines (refuses on a non-Linux host; see ALLOW_NATIVE_BASELINE)"
     echo "  ./scripts/visual-test.sh docker             # Test in a container matching CI's OS/fonts"
     echo "  ./scripts/visual-test.sh docker-baseline    # Create/update baselines from that container"
     echo "  ./scripts/visual-test.sh compare            # View HTML report"
     echo ""
-    echo "Arguments after the mode are forwarded to Playwright (e.g. --grep home)."
+    echo "The script forwards arguments after the mode to Playwright (e.g. --grep home)."
     exit 1
     ;;
 esac

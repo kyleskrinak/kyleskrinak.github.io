@@ -5,8 +5,8 @@ Welcome to the Astro blog project! This section has everything you need to get t
 ## Quick Start
 
 ### Prerequisites
-- **Node.js**: 20+ (check with `node --version`)
-- **npm**: 10+ (comes with Node.js)
+- **Node.js**: 22.23.4 or later, per `engines` in `package.json`; CI runs Node 24 (check with `node --version`)
+- **npm**: 12, the version `packageManager` in `package.json` names
 - **Git**: For cloning and version control
 
 ### Setup (5 minutes)
@@ -16,13 +16,16 @@ Welcome to the Astro blog project! This section has everything you need to get t
 git clone https://github.com/kyleskrinak/kyleskrinak.github.io.git
 cd kyleskrinak.github.io
 
-# 2. Install dependencies
-npm install
+# 2. Install dependencies without running package install scripts
+npm ci --ignore-scripts
 
-# 3. Start the development server
+# 3. Install the git hooks (husky)
+npm run prepare
+
+# 4. Start the development server
 npm run dev
 
-# 4. Open in browser
+# 5. Open in browser
 # Visit http://localhost:4321
 ```
 

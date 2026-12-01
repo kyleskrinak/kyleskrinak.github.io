@@ -22,14 +22,14 @@ jobs:
 
     steps:
       - name: Checkout code
-        # Pinned to SHA (v4) — consistent supply-chain posture across all workflows.
+        # SHA pin (v4).
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
 
       - name: Setup Node.js
         uses: ./.github/actions/setup-node-build
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium

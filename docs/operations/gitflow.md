@@ -1,22 +1,55 @@
 # GitFlow Workflow
 
-This document defines the branching strategy and PR workflow for the kyleskrinak.github.io project.
+This document defines the branching strategy and PR workflow for the kyleskrinak.github.io project. [CLAUDE.md's Git Workflow](../../CLAUDE.md#git-workflow) holds the rules that Claude sessions follow; this document writes out the commands for a person, the reasons, and examples.
 
 ## Branch Structure
 
 - **`develop`**: Integration branch. Every change reaches it through a PR from a feature branch, and each PR runs the checks.
-- **`main`**: Production-ready code, always stable. Receives only validated releases from `develop` via PR. Deploys to kyle.skrinak.com via AWS S3 + CloudFront.
+- **`main`**: Production. Receives only promotion PRs from `develop`. Deploys to kyle.skrinak.com via AWS S3 + CloudFront.
 - **Feature branches**: Branch off `develop` for every change and open a PR to `develop`. Delete the branch, local and origin, once its PR merges.
 
 ## Key Rules
 
-1. **Every change goes through a PR to `develop`**: Work on a feature branch off `develop`, push it, and open a PR to `develop`, which runs the build, config-validate, visual-regression, unit, and signature checks. [CLAUDE.md's Git Workflow](../../CLAUDE.md#git-workflow) holds the rules that sessions follow.
+1. **Every change goes through a PR to `develop`**: Work on a feature branch off `develop`, push it, and open a PR to `develop`. `develop` requires three checks to pass: `Run unit tests`, `Verify npm package signatures`, and `Visual regression test`, which covers the build, config validation, and the visual and SEO tests.
 2. **No direct pushes to `develop`**: The post-promotion sync is the only direct push. It fast-forwards `develop` to `main`'s promotion merge, which adds no code.
-3. **`main` is production**: Requires PR from `develop`. The PR runs no checks, because each PR into `develop` already ran them on the same code.
-4. **Flow is linear**: `develop` → `main` (PR + release)
+3. **`main` is production**: Requires a PR; promotion PRs come from `develop`. The PR runs no checks, because each PR into `develop` already ran them on the same code.
+4. **Flow is linear**: feature branch → `develop` → `main`.
 5. **Never commit directly to `main`**: Every change reaches `main` through a PR to `develop` and then a promotion PR, production fixes included.
 
+## Before You Begin
+
+Docker must be running, because the pre-push hook builds the site in Docker. Then check for a pending sync:
+
+```bash
+git fetch origin
+git log --oneline origin/develop..origin/main   # any output means a sync is pending
+```
+
+If the second command prints a commit, run [Sync Branches After a Promotion](#sync-branches-after-a-promotion) first.
+
 ## Standard Workflow
+
+```mermaid
+flowchart LR
+  S0["fetch; run the sync if one is pending"] --> S1["feature branch off develop"]
+  S1 --> E{"what changes?"}
+  E -- config --> A1["config/registry.mjs, config:generate, config:validate, workflows, one commit"]
+  E -- upstream file --> A2["additions only, or a SITE-OVERRIDE comment and an UPSTREAM.md row"]
+  E -- anything else --> A3["edit"]
+  A1 --> S2["gates: build, check:links, test:visual:docker"]
+  A2 --> S2
+  A3 --> S2
+  S2 --> S3["commit; pre-commit hook: image conventions"]
+  S3 --> R1["local review of the branch"]
+  R1 --> S4["push; pre-push hook: Docker build test"]
+  S4 --> S5["PR to develop; required checks: Run unit tests, Verify npm package signatures, Visual regression test"]
+  S5 --> S6["merge once the checks pass; delete the branch, local and origin"]
+  S6 --> R2["local review of develop against main"]
+  R2 --> S7["promotion PR, develop to main; closing keywords go here"]
+  S7 --> S8["Create a merge commit"]
+  S8 --> S9["production-deploy: build, PDF releases, S3 sync, CloudFront invalidation"]
+  S9 --> S10["sync: develop fast-forwards to main"]
+```
 
 Every change follows these steps:
 
@@ -28,8 +61,9 @@ git checkout develop && git pull --ff-only origin develop
 # 2. Create a feature branch
 git checkout -b feature/sitemap-noindex
 
-# 3. Make changes and commit
+# 3. Make changes, run the gates, and commit
 # ... edit files ...
+npm run build && npm run check:links && npm run test:visual:docker
 git add -A
 git commit -m "feat(sitemap): exclude noindex pages from sitemap"
 
@@ -42,9 +76,15 @@ git checkout develop && git pull --ff-only origin develop
 git branch -d feature/sitemap-noindex
 git push origin --delete feature/sitemap-noindex
 
-# 6. When ready to release, open a promotion PR: develop → main
-gh pr create --base main --head develop --title "Release: description"
+# 6. When develop holds what you want to ship, open a promotion PR: develop → main
+gh pr create --base main --head develop --title "Promote develop to main: sitemap noindex"
 ```
+
+**The edit step** follows two rules in CLAUDE.md:
+- A config change starts in `config/registry.mjs`, then runs `npm run config:generate && npm run config:validate`, and updates the affected workflows in the same commit ([Configuration](../../CLAUDE.md#configuration)).
+- A file that also exists in upstream AstroPaper takes additions only. Replacing an upstream mechanism needs Kyle's approval, a `SITE-OVERRIDE` comment, and an UPSTREAM.md row ([Upstream Theme](../../CLAUDE.md#upstream-theme-astropaper)).
+
+The gates in step 3 come from [CLAUDE.md's Verification Protocol](../../CLAUDE.md#verification-protocol), which also says when a docs-only change may skip some of them.
 
 **Naming convention**: Use `feature/`, `fix/`, `chore/`, or `docs/` prefixes.
 
@@ -57,58 +97,24 @@ gh pr create --base main --head develop --title "Release: description"
 
 **Why**: Each PR into `develop` runs the checks, so a promotion PR carries only checked code to `main`, and `main` needs no checks of its own.
 
-## Before You Begin: Prerequisite State
+## Open the Promotion PR
 
-Before starting new feature work, if no release or hotfix is in progress, verify that `develop` and `main` aren't already diverged in a way that would block a clean release (and no pending PRs are blocking release).
+Once `develop` holds what you want to ship, open a PR with base `main` and head `develop` (step 6 above).
 
-```bash
-# Check branch alignment
-git fetch origin
-echo "main:" && git rev-parse origin/main
-echo "develop:" && git rev-parse origin/develop
-```
+- The promotion PR runs no checks: each PR into `develop` already ran `pr-visual-check.yml`, `unit-tests.yml`, and `supply-chain-audit.yml` on the same code.
+- The merge commit copies the PR's title and body into `main`'s history (see [Release Record](#release-record)), so finish the body before you merge.
+- Put closing keywords (`Closes #N`) in the promotion PR, not in the PRs to `develop`. GitHub closes an issue only when the PR that names it merges into the default branch, `main`.
+- Run the local review before you open the promotion PR, as before every PR; the Copilot review loop pushes fixes, so it runs only on PRs to `develop`, and Kyle opens any Copilot finding on a promotion PR as a new issue.
 
-If `develop` is behind `main`, a sync is pending: run the sequence in [Sync Branches After Release](#sync-branches-after-release).
+## Merge the Promotion PR
 
-## Open PR: Develop → Main (Release PR)
+Merge with **Create a merge commit**, the only merge method the repo allows (see [Repository Settings](#repository-settings)). A squash or rebase merge would take `develop` out of `main`'s history, and the fast-forward sync would then fail.
 
-Once `develop` is ready to ship:
+The merge starts `production-deploy.yml`, which builds the site with `npm run build:ci`, refreshes the PDF releases, syncs S3, and invalidates CloudFront. When the merge changes `.github/pages-stub/` or `pages-stub.yml` itself, it also starts `pages-stub.yml`. The [Deployment Guide](./deployment.md) covers both.
 
-- **Base**: `main`
-- **Head**: `develop`
-- **Title**: e.g., `Release: v1.2.0 — Add Cloudflare analytics`
+## Sync Branches After a Promotion
 
-The promotion PR runs no checks: each PR into `develop` already ran `pr-visual-check.yml`, `unit-tests.yml`, and `supply-chain-audit.yml` on the same code.
-
-**PR Checklist (stricter for releases):**
-
-- [ ] CI checks passed on each PR into `develop` (build, config-validate, visual regression, unit tests, and signatures).
-- [ ] Changelog updated with all changes since last release.
-- [ ] Version number decided (semantic versioning: MAJOR.MINOR.PATCH).
-- [ ] Release notes prepared (copy from Changelog).
-- [ ] No breaking changes, or breaking changes documented.
-- [ ] Rollback plan documented if needed.
-
-**Approval:** Requires strict approval; must be confident in the release.
-
-## Merge to Main & Tag Release
-
-Once approved, merge via GitHub UI with **Create a merge commit** (squash or rebase breaks the fast-forward sync). Then tag:
-
-```bash
-git checkout main
-git pull origin main
-
-# Tag the release
-git tag -a vX.Y.Z -m "Release: description"
-git push origin vX.Y.Z
-```
-
-**Production deployment triggers automatically**: AWS production workflow runs `npm run build:ci` and publishes to S3 + CloudFront.
-
-## Sync Branches After Release
-
-Every promotion merge commit leaves `develop` one commit behind `main`, so a sync is pending after each release. Claude runs it automatically when it is on `develop` (CLAUDE.md, Git Workflow). To run it by hand (Docker must be running; the push runs the push hooks):
+Every promotion merge commit leaves `develop` one commit behind `main`, so a sync is pending after each promotion. Claude runs it automatically when it is on `develop` ([CLAUDE.md's Git Workflow](../../CLAUDE.md#git-workflow)). To run it by hand (Docker must be running; the push runs the push hooks):
 
 ```bash
 git fetch origin
@@ -120,129 +126,78 @@ git fetch origin main:main
 git rev-parse develop origin/develop main origin/main
 ```
 
-Any failure, including an `--ff-only` divergence, stops the sync for a person to resolve.
+All four SHAs must match. Any failure, including an `--ff-only` divergence, stops the sync for a person to resolve.
 
-## Branch Cleanup & Maintenance
+## Delete Merged Branches
 
-After features are merged and releases are promoted, old branches accumulate on the remote. Regular cleanup keeps the repository clean and reduces confusion about which branches are active.
-
-### When to Clean Up
-
-- After a feature branch is merged to `develop` (immediate cleanup recommended)
-- After a release is merged to `main` and tagged
-- During milestone completion or monthly maintenance
-- When branches clutter the branch list for new contributors
-
-### Identifying Merged Branches
-
-List branches that have been merged to `develop`:
+Delete each feature branch, local and origin, as soon as its PR merges (step 5 above). Check first that the PR reports merged:
 
 ```bash
-git branch --merged develop
-```
-
-List branches merged to `main`:
-
-```bash
-git branch --merged main
-```
-
-**Safe to delete**: Any branch listed that is not the current branch and is not `develop` or `main`.
-
-### Safe Deletion Process
-
-Branches tied to merged PRs are safe to delete. Always delete both locally and on `origin`:
-
-```bash
-# Delete locally
-git branch -d feature/your-feature-name
-
-# Delete on remote (origin)
-git push origin --delete feature/your-feature-name
-```
-
-**Notes:**
-- Use `-d` (lowercase) to refuse deletion if the branch hasn't been fully merged. Use `-D` (uppercase) only if you're certain the branch should be discarded.
-- Deleting the remote branch does not affect the commit history; the commits remain in the merge commit of the branch that integrated it.
-
-### Common Cleanup Scenarios
-
-**Cleanup after merge to develop:**
-
-```bash
-# After PR is merged
-git checkout develop
-git pull origin develop
+gh pr view <number> --json state --jq .state   # MERGED
+git checkout develop && git pull --ff-only origin develop
 git branch -d feature/your-feature-name
 git push origin --delete feature/your-feature-name
 ```
 
-**Cleanup old feature branches in bulk:**
+`-d` checks the branch against its upstream, not against `develop`, so it deletes any branch you pushed, merged or not; the `gh pr view` check is the test that counts. Deleting the branch leaves its commits in place: the merge commit that took the PR keeps them.
 
-```bash
-# Show merged branches (safe to delete)
-git branch -r --merged develop | grep -v main | grep -v develop
-
-# Bulk delete (use carefully!)
-git branch -r --merged develop | grep -v main | grep -v develop | \
-  sed 's|origin/||' | xargs -I {} git push origin --delete {}
-```
-
-**Cleanup local branches only:**
-
-```bash
-# Delete local branches that have been merged to develop
-git branch --merged develop | grep -v develop | xargs -I {} git branch -d {}
-```
-
-### Branches to Never Delete
-
-- ✅ `main` (production)
-- ✅ `develop` (active integration)
-
-### Cleanup Frequency
-
-- **After every release**: Delete feature branches that were promoted.
-- **Monthly**: Run `git branch --merged develop` to identify and remove stale branches.
-- **Before major milestones**: Clean up to reduce noise for new contributors.
+Never delete `develop` or `main`; branch protection blocks it on origin.
 
 ## Environment Variables
 
-### Local Development
+[`config/registry.mjs`](../../config/registry.mjs) defines every build variable, and the generated [Environment Configuration](./environment-configuration.md) shows where each one applies. A local build needs no `.env`: both values in `.env.example` are optional and blank.
 
-Use `.env` file (not committed; see `.env.example`):
+The [Deployment Guide](./deployment.md#github-repository-configuration) lists each repo variable and secret the workflows read. `production-deploy.yml` passes the `CLOUDFLARE_TOKEN_PROD` secret to the build as `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`.
 
-```bash
-PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=cfb_xxxxx
-```
+## Repository Settings
 
-### Production CI (AWS Pipeline)
+These settings hold the workflow above in place. Each entry says how to recreate it. The [Deployment Guide](./deployment.md) holds the AWS resources, repo variables, and secrets, and [Supply-Chain Security](./supply-chain.md#required-github-settings) holds the security settings.
 
-Set in AWS Systems Manager Parameter Store or AWS Secrets Manager:
-- Variable name: `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`
-- Value: (Cloudflare production token)
+### Merge button
 
-**Note**: Features gate on the presence of `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`. Without a token, the feature doesn't load.
+- **Merge methods**: merge commits only. Squash and rebase merges stay off, because either one breaks the post-promotion sync.
+  - Recreate: Settings → General → Pull Requests: check **Allow merge commits**, and uncheck **Allow squash merging** and **Allow rebase merging**.
+- **Merge commit message**: the PR's title and body, so each promotion's merge commit carries the release record.
+  - Recreate: under **Allow merge commits**, set the default message to **Pull request title and description**.
 
-## Branch Protection Rules
+### Branch protection
 
-Enforce via GitHub:
+Classic branch protection rules; the repo has no rulesets.
 
-### `develop`
-- Require the `Run unit tests`, `Verify npm package signatures`, and `Visual regression test` checks, with the branch up to date before merge.
-- Exempt admins, so the post-promotion sync can push directly.
-- Block force pushes and deletion.
+- **`develop`**:
+  - Requires the `Run unit tests`, `Verify npm package signatures`, and `Visual regression test` checks, with the branch up to date before merge.
+  - Requires no pull request and no review.
+  - Exempts admins, so the post-promotion sync can push directly.
+  - Blocks force pushes and deletion.
+  - A renamed job or a retired workflow in the required list blocks every PR to `develop` until the rule changes to match.
+  - Recreate: Settings → Branches → Add classic branch protection rule for `develop`. Check **Require status checks to pass before merging** and **Require branches to be up to date before merging**, and add the three checks. Leave **Do not allow bypassing the above settings**, **Allow force pushes**, and **Allow deletions** unchecked.
+- **`main`**:
+  - Requires a pull request, with no approvals and no status checks: the PRs into `develop` already ran the checks.
+  - Applies the rules to admins.
+  - Blocks force pushes and deletion.
+  - Recreate: Settings → Branches → Add classic branch protection rule for `main`. Check **Require a pull request before merging**, leave **Require approvals** unchecked, and check **Do not allow bypassing the above settings**. Leave **Allow force pushes** and **Allow deletions** unchecked.
 
-### `main`
-- Require a pull request, with no approvals and no status checks: the PRs into `develop` already ran the checks.
-- Apply the rules to admins.
-- Block force pushes and deletion.
+### Actions
 
-To configure: Repository → Settings → Branches → edit the rule for each branch.
+- **Workflow permissions**: read repository contents and packages. Each workflow sets its own `permissions:` block.
+- **Allow GitHub Actions to create and approve pull requests**: on. `notion-migrate.yml` opens its PR with the default `GITHUB_TOKEN`, which needs this setting.
+  - Recreate: Settings → Actions → General → Workflow permissions: select **Read repository contents and packages permissions**, and check **Allow GitHub Actions to create and approve pull requests**.
+
+### Environments
+
+- **`production`** (`production-deploy.yml`) and **`github-pages`** (`pages-stub.yml`) each accept deploys from `main` only, so a manual dispatch from any other branch fails.
+  - Recreate: Settings → Environments → the environment → Deployment branches and tags → **Selected branches and tags**, and add the rule `main`.
+- **`copilot`**: GitHub's Copilot coding agent reads its secrets and variables from this environment. It holds none, no workflow here deploys to it, and it has no branch rule.
+  - Recreate: nothing to recreate while it stays empty.
+
+### Pages
+
+- **Source**: GitHub Actions. `pages-stub.yml` publishes the redirect stub in `.github/pages-stub/` to kyleskrinak.github.io, which sends visitors to kyle.skrinak.com.
+  - Recreate: Settings → Pages → Build and deployment → Source: **GitHub Actions**, then run `pages-stub.yml` from `main` (Actions → Pages redirect stub → Run workflow).
 
 ## Rollback Strategy
 
-### If a Feature on Develop is Broken
+### If a Feature on Develop Breaks
 
 1. Identify the problematic commit(s).
 2. Create a fix branch off `develop`:
@@ -254,9 +209,9 @@ To configure: Repository → Settings → Branches → edit the rule for each br
    git revert <commit-hash>
    git push -u origin fix/revert-broken-feature
    ```
-4. Open a PR to `develop`, merge, validate, then propagate the fix to `main` in the next release PR.
+4. Open a PR to `develop` and merge it once the checks pass. The fix reaches `main` in the next promotion PR.
 
-### If Production is Broken
+### If Production Breaks
 
 `main` takes only promotion PRs, so a production fix or rollback goes through `develop` and then straight to a promotion:
 
@@ -269,15 +224,21 @@ To configure: Repository → Settings → Branches → edit the rule for each br
    ```
 2. Open a PR to `develop`, and merge it once the checks pass.
 3. Open a promotion PR from `develop` to `main` right away, and merge it with **Create a merge commit**. The production deploy runs on that merge.
-4. Sync `develop` afterward (see [Sync Branches After Release](#sync-branches-after-release)).
+4. Sync `develop` afterward (see [Sync Branches After a Promotion](#sync-branches-after-a-promotion)).
 
-### Quick Feature Toggle (No Code Change)
+`git log --first-parent origin/main` lists the promotion merge commits, newest first, and each one is a rollback point. Further back, the same log also holds squash and direct commits from before the repo allowed merge commits only.
 
-For features gated on env vars (e.g., Cloudflare analytics):
+To bring back the changes a revert removed, revert the revert commit (`git revert <revert-commit>`) on a branch off `develop`: the original commits already sit in `develop`'s history, so merging them again brings nothing back.
 
-1. Remove or blank the token in AWS/GitHub Secrets.
-2. Redeploy the existing build; feature is disabled instantly.
-3. No rollback commit needed; revert the secret to re-enable.
+## Release Record
+
+Git holds the release record. The repo keeps no version tags, no semver, and no CHANGELOG entries.
+
+- **One release** is one promotion merge commit on `main`. `git log --first-parent origin/main` lists them all.
+- **What shipped**: the merge commit carries the promotion PR's title and body. The body enters `main`'s public history at merge; a later edit changes the PR page but not the commit.
+- **What shipped since a given promotion**, for a blog post, for example: `git log --first-parent <promotion-merge-commit>..origin/main`.
+- **[CHANGELOG.md](../../CHANGELOG.md)** holds the Jekyll → Astro migration history and AstroPaper's history through the fork base. It takes no new entries.
+- **`package.json` `version`** stays at 5.5.1: the stack page reads it as the AstroPaper fork-base version.
 
 ## Conventional Commits
 
@@ -296,49 +257,9 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) for clear histo
 **Examples**:
 - `feat(analytics): add Cloudflare beacon with DNT gate`
 - `fix(build): correct pagefind output path`
-- `docs(gitflow): add release procedure`
+- `docs(gitflow): describe the promotion merge`
 
 **Scope**: Optional; use feature or component name (e.g., `analytics`, `build`, `search`).
-
-## Changelog Management
-
-### `CHANGELOG.md`
-
-Maintained manually in this project. Commit messages follow conventional format for clarity, but CHANGELOG entries are written by hand.
-
-**Format**: Keep one entry per release, dated, with sections for Features, Fixes, Docs, etc.
-
-**Example**:
-
-```markdown
-## [1.2.0] - 2026-01-24
-
-### Added
-- Cloudflare Web Analytics integration (production-only beacon).
-- GitFlow documentation and PR templates.
-
-### Fixed
-- Pagefind output directory path in build script.
-
-### Changed
-- Preview deploys are now de-indexed (robots.txt, noindex meta tag).
-```
-
-Update before tagging a release.
-
-## Release Checklist
-
-Before merging `develop` → `main`:
-
-- [ ] CI checks passed on each PR into `develop` (build, config-validate, visual regression, unit tests, and signatures).
-- [ ] All feature branches intended for this release are merged to `develop`.
-- [ ] Changelog.md updated with version, date, features, fixes, breaking changes.
-- [ ] Semantic version assigned (MAJOR.MINOR.PATCH).
-- [ ] No open blocking issues or PRs.
-- [ ] Rollback plan documented (if complex feature).
-- [ ] Feature toggles (env vars) reviewed; production values set in AWS.
-
-Once complete, merge `develop` → `main`, tag, and deploy.
 
 ## Questions & Troubleshooting
 
@@ -350,20 +271,11 @@ A: **`develop`**: No. Every change reaches `develop` through a PR from a feature
 
 ### Q: What if I need an urgent production fix?
 
-A: Follow [If Production is Broken](#if-production-is-broken): a fix branch off `develop`, a PR to `develop`, then an immediate promotion PR and the sync.
+A: Follow [If Production Breaks](#if-production-breaks): a fix branch off `develop`, a PR to `develop`, an immediate promotion PR, and the sync.
 
 ### Q: Can I rebase instead of merge?
 
-A: We use merge commits (`--no-ff`) to preserve history. Rebase can work for feature branches before merging, but the final PR merge should use a merge commit.
-
-### Q: How do I clean up old feature branches?
-
-A: See [Branch Cleanup & Maintenance](#branch-cleanup--maintenance) for detailed guidance on identifying merged branches, safe deletion, and bulk cleanup strategies. Quick reference:
-
-```bash
-git branch -d feature/your-feature-name
-git push origin --delete feature/your-feature-name
-```
+A: Rebase a feature branch before its PR if you like. The PR itself merges with a merge commit, the only method the repo allows.
 
 ### Q: What if develop and main diverge unexpectedly?
 

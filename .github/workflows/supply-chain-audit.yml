@@ -1,10 +1,11 @@
 name: Supply-chain audit
 
 on:
-  # push covers direct commits to the long-lived branches so a dependency change
-  # can't reach a deploy branch without signature verification running.
+  # push runs signature verification on a direct commit to develop, which skips
+  # the PR checks. main takes only promotion merges, which carry develop's
+  # checked tree, so main runs none.
   push:
-    branches: [develop, main]
+    branches: [develop]
   # PRs into develop run the checks. A promotion PR into main carries the tree
   # those PRs already checked, so it runs none.
   pull_request:
@@ -22,64 +23,64 @@ jobs:
   signatures:
     name: Verify npm package signatures
     runs-on: ubuntu-latest
-    # 25 min: 3 audit attempts hard-capped at 300s each (timeout(1) wall-clock cap per
-    # attempt) + 90s of backoff sleeps is ~16.5 min; the rest is headroom for
-    # checkout/setup + npm ci so a cold cache cannot turn the designed outage skip
+    # 25 min: 3 audit attempts, each with a hard 300s cap (timeout(1) wall-clock cap
+    # per attempt), plus 90s of backoff sleeps is ~16.5 min; the rest is headroom for
+    # checkout/setup + npm ci, so a cold cache can't turn the outage skip below
     # into a job-timeout hard fail.
     timeout-minutes: 25
 
     steps:
-      - name: Checkout PR code
-        # Pinned to SHA (v4) — this workflow's purpose is supply-chain verification,
-        # so consuming a floating tag here would undercut the assurance.
+      - name: Checkout code
+        # SHA pin (v4): this workflow's purpose is supply-chain verification,
+        # so a floating tag here would undercut the assurance.
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
 
       - name: Setup Node.js
         uses: ./.github/actions/setup-node-build
 
-      # --ignore-scripts mirrors the local .npmrc posture: no postinstall code
-      # executes from any package before signature verification runs.
+      # Like every install in the repo, this one passes --ignore-scripts, so no
+      # package's postinstall code runs before signature verification.
       - name: Install dependencies (no scripts)
         run: npm ci --ignore-scripts
 
       # Caveat: `npm audit signatures` exits 0 for packages with NO signature.
-      # It only fails when a signed package has been tampered with. Unsigned
-      # legacy packages in the tree will not be flagged here. The local
-      # `npm run audit:deps` helper provides additional lockfile-diff scrutiny.
+      # It only fails when someone has tampered with a signed package. It doesn't
+      # flag unsigned legacy packages in the tree. The local `npm run audit:deps`
+      # helper provides additional lockfile-diff scrutiny.
       #
-      # Retry loop absorbs transient registry errors (attestation 404s, propagation lag).
+      # The retry loop absorbs transient registry errors (attestation 404s, propagation lag).
       # Non-transient failures (signature mismatch, tampering) are deterministic and fail
-      # immediately on the first attempt — no retry needed or attempted.
-      # npm's own fetch retries are bounded (--fetch-retries=1 --fetch-timeout=60000) and
+      # immediately on the first attempt; the loop doesn't retry them.
+      # Flags bound npm's own fetch retries (--fetch-retries=1 --fetch-timeout=60000), and
       # each attempt runs under timeout(1) (300s cap, KILL escalation after 10s), so retry
-      # policy lives in this outer loop and a stall-type outage cannot run a single
-      # attempt past the job timeout no matter how many sequential fetch phases stall.
-      # A cap hit (exit 124, or 137 when the KILL escalation fires; 137 can also be an
-      # external SIGKILL, e.g. OOM — same skip-with-warning outcome) is classified
-      # transient — a stall is by definition transient. The tamper check still runs
-      # first on whatever output was captured, though npm prints its tamper report
-      # only after verification completes, so a capped attempt is expected to carry none.
+      # policy lives in this outer loop, and a stall-type outage can't run a single
+      # attempt past the job timeout, no matter how many sequential fetch phases stall.
+      # The loop classifies a cap hit (exit 124, or 137 when the KILL escalation fires;
+      # 137 can also be an external SIGKILL, e.g. OOM — same skip-with-warning outcome)
+      # as transient — a stall is by definition transient. The tamper check still runs
+      # first on whatever output the attempt captured, though npm prints its tamper report
+      # only after verification completes, so a capped attempt should carry none.
       #
-      # Tamper indicators (npm's "invalid registry signature" / "invalid attestation" /
-      # "missing registry signature" / "might have tampered" report phrases) are checked
-      # before the transient pattern, so a tamper report can never be classified transient
+      # The step checks tamper indicators (npm's "invalid registry signature" / "invalid
+      # attestation" / "missing registry signature" / "might have tampered" report phrases)
+      # before the transient pattern, so it can never classify a tamper report as transient,
       # even if registry error lines appear in the same output.
-      # On sustained failure (all 3 attempts exhaust the transient classification), emit a warning
-      # and continue — registry unavailability is not itself a supply-chain signal.
+      # On sustained failure (all 3 attempts exhaust the transient classification), the step
+      # emits a warning and continues — registry unavailability is not itself a supply-chain signal.
       #
-      # The transient pattern is anchored to npm's structured error-code line
-      # ("npm error code X" / "npm ERR! code X") so package names, semver
-      # prerelease tags, and integrity hashes in mismatch output cannot spoof
-      # a transient classification and cause a tamper event to be waived.
-      # Classification greps read $output via herestrings (no pipeline) so grep's exit
-      # status cannot be skewed by SIGPIPE/pipefail if the step shell ever changes.
+      # The transient pattern anchors to npm's structured error-code line
+      # ("npm error code X" / "npm ERR! code X"), so package names, semver
+      # prerelease tags, and integrity hashes in mismatch output can't spoof
+      # a transient classification and get the step to waive a tamper event.
+      # Classification greps read $output via herestrings (no pipeline), so SIGPIPE/pipefail
+      # can't skew grep's exit status if the step shell ever changes.
       #
-      # Echoed npm output is fenced with ::stop-commands:: so attacker-influenced
-      # lines cannot inject workflow commands (annotation suppression, log masking).
-      # Guard token is drawn from /dev/urandom and validated against its expected
-      # shape before use — a malformed/empty token fails closed instead of emitting
-      # a predictable fence. Output is emitted via printf so echo option-token edge
-      # cases cannot leave the fence unclosed.
+      # The step fences echoed npm output with ::stop-commands::, so attacker-influenced
+      # lines can't inject workflow commands (annotation suppression, log masking).
+      # The step draws the guard token from /dev/urandom and validates it against its
+      # expected shape before use — a malformed or empty token fails closed instead of
+      # emitting a predictable fence. The step emits output via printf, so echo
+      # option-token edge cases can't leave the fence unclosed.
       - name: Verify package signatures
         run: |
           transient='^npm (ERR!|error) code (E404|E429|ENOTFOUND|ETIMEDOUT|ERR_SOCKET_TIMEOUT|ECONNRESET|ECONNREFUSED|ENETUNREACH|EAI_AGAIN|E5[0-9][0-9])\b'

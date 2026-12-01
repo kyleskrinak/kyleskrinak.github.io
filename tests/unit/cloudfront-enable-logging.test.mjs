@@ -1,5 +1,5 @@
-// infra/cloudfront/enable-logging.sh edits the production distribution, so its
-// AWS-free parts are pinned here: the .Logging transform, the backstop that
+// infra/cloudfront/enable-logging.sh edits the production distribution, so this
+// file pins its AWS-free parts: the .Logging transform, the backstop that
 // refuses an update touching anything else, the log delivery grant, a failed
 // read stopping the script, agreement with config/registry.mjs, input
 // validation, argument parsing that stops before any AWS call, and the
@@ -61,7 +61,7 @@ function withFiles(files, fn) {
 }
 
 describe('enable-logging.sh', () => {
-	it('defines functions without running anything when sourced', () => {
+	it('defines functions without running anything when a shell sources it', () => {
 		const r = bash('true');
 		assert.equal(r.status, 0, r.stderr);
 		assert.equal(r.stdout, '');
@@ -82,7 +82,7 @@ describe('enable-logging.sh', () => {
 		});
 	});
 
-	it('returns the original config when enabled and then disabled', () => {
+	it('returns the original config after enabling and then disabling logging', () => {
 		withFiles({ 'before.json': CONFIG }, dir => {
 			const r = bash(
 				`with_logging "$(desired_logging_json)" < "${dir}/before.json" | with_logging "$(disabled_logging_json)"`,
@@ -93,8 +93,8 @@ describe('enable-logging.sh', () => {
 	});
 
 	// The registry documents the live setup; the script's defaults create it.
-	it('matches the registry entry for distribution, bucket, prefix, region and retention', () => {
-		const reg = ConfigRegistry.deployment['main-aws'].accessLogging;
+	it('matches the registry entry for distribution, bucket, prefix, region, and retention', () => {
+		const reg = ConfigRegistry.deployment['production-deploy'].accessLogging;
 		const r = bash(
 			'jq -n --arg d "$DISTRIBUTION_ID" --arg r "$BUCKET_REGION" --arg t "$LOG_RETENTION_DAYS" --argjson l "$(desired_logging_json)" \'{d: $d, r: $r, t: $t, l: $l}\'',
 		);

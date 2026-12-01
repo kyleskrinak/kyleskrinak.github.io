@@ -4,8 +4,8 @@
 
 /**
  * Generate environment variable matrix for documentation.
- * Used by generateDocContent — and therefore by both generate-docs.mjs and
- * validate.mjs — to ensure the generator and validator stay in sync.
+ * generateDocContent calls it, and generate-docs.mjs and validate.mjs both
+ * call generateDocContent, so the generator and the validator stay in sync.
  */
 export function generateEnvironmentMatrix(ConfigRegistry) {
   const envs = Object.keys(ConfigRegistry.environments);
@@ -21,7 +21,7 @@ export function generateEnvironmentMatrix(ConfigRegistry) {
       if (!config) return '-';
       // Handle null values explicitly
       if (config.value === null) return '(omitted)';
-      // Fallback values come from code logic, not an explicitly set env var
+      // A fallback value comes from the code's fallback logic, not from an env var
       if (config.source === 'fallback') return `(fallback: \`${config.value}\`)`;
       const required = config.required ? ' ✓' : '';
       return `\`${config.value}\`${required}`;
@@ -60,25 +60,24 @@ export function generateBuildFlagsMatrix(ConfigRegistry) {
 
 /**
  * Generate the full documentation content from the registry.
- * Called by generate-docs.mjs to write the file, and by validate.mjs to
- * compare against the file on disk. Both use this function so format changes
- * are automatically detected by validation.
+ * generate-docs.mjs calls it to write the file, and validate.mjs calls it to
+ * compare against the file on disk. Because both use this function, validation
+ * catches every format change.
  */
 export function generateDocContent(ConfigRegistry) {
   return `# Environment Configuration Reference
 
-> **⚠️ AUTO-GENERATED** from \`config/registry.mjs\`
-> Do not edit manually - run \`npm run config:generate\`
+> **⚠️** \`npm run config:generate\` writes this file from \`config/registry.mjs\`. Don't edit it by hand.
 
 ## Environment Variable Matrix
 
 ${generateEnvironmentMatrix(ConfigRegistry)}
 
-✓ = Required | (fallback: ...) = Effective value from code fallback logic, not an explicitly set env var
+✓ = Required | (fallback: ...) = the value the code's fallback logic supplies when no env var sets one
 
 ## Build Flags
 
-Astro build flags set automatically by the framework (not configurable via workflow env vars):
+Astro sets these build flags itself; workflow env vars can't change them:
 
 ${generateBuildFlagsMatrix(ConfigRegistry)}
 
@@ -102,21 +101,21 @@ ${ConfigRegistry.astro.trailingSlash.impact.map(i => `  - ${i}`).join('\n')}
 - Location: ${ConfigRegistry.analytics.cloudflare.location}
 - Test policy: ${ConfigRegistry.analytics.cloudflare.testPolicy}
 
-### Google Site Verification
+**Key:** \`import.meta.env.PROD\` gates analytics, not the hostname.
+
+## Google Site Verification
 - Gating: \`${ConfigRegistry.analytics.googleSiteVerification.gating}\`
 - Location: ${ConfigRegistry.analytics.googleSiteVerification.location}
-- Test policy: ${ConfigRegistry.analytics.googleSiteVerification.testPolicy ?? 'Not tested separately'}
-
-**Key:** Analytics gating based on \`import.meta.env.PROD\`, NOT hostname.
+- Test policy: ${ConfigRegistry.analytics.googleSiteVerification.testPolicy ?? 'No separate test'}
 
 ## Deployment Infrastructure
 
 ### Production (AWS S3 + CloudFront)
-- Platform: ${ConfigRegistry.deployment['main-aws'].platform}
-- Mechanism: ${ConfigRegistry.deployment['main-aws'].mechanism}
+- Platform: ${ConfigRegistry.deployment['production-deploy'].platform}
+- Mechanism: ${ConfigRegistry.deployment['production-deploy'].mechanism}
 - Variables (GitHub repository vars):
-${Object.entries(ConfigRegistry.deployment['main-aws'].variables)
-  .map(([name, config]) => `  - \`${name}\`: ${config.source} (used in ${config.location})`)
+${Object.entries(ConfigRegistry.deployment['production-deploy'].variables)
+  .map(([name, config]) => `  - \`${name}\`: ${config.source} (${config.location} reads it)`)
   .join('\n')}
 
 `;

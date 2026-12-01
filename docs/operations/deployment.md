@@ -1,24 +1,56 @@
 # Deployment Guide
 
-This document describes the deployment process for the Astro blog migration.
+This document describes how kyle.skrinak.com deploys, the AWS resources and GitHub settings the deploy depends on, and how to recreate each one.
 
 ## Overview
 
-The Astro blog has one deployment pipeline: the site is deployed to AWS S3 + CloudFront on
-pushes to the `main` branch. That is the only deploy target.
+- **`production-deploy.yml`** builds the site and deploys it to AWS S3 + CloudFront. It runs on every push to `main`, which only a promotion merge makes, and on a manual dispatch from `main`.
+- **`pages-stub.yml`** publishes the redirect stub in `.github/pages-stub/` to GitHub Pages, so old kyleskrinak.github.io links land on kyle.skrinak.com. [GitFlow: Pages](./gitflow.md#pages) covers its settings.
 
 ## AWS Production Deployment
 
-### Prerequisites
+### Process
 
-1. AWS account with S3 bucket for hosting (`kyle.skrinak.com`)
-2. CloudFront distribution pointing to S3 bucket
-3. IAM role with S3 and CloudFront permissions
-4. GitHub OIDC integration configured in AWS
+1. A promotion PR merges into `main`, or someone runs the workflow by hand: Actions → Production (AWS S3 + CloudFront) → Run workflow, from `main`. The `production` environment accepts deploys from `main` only, so a dispatch from any other branch fails.
+2. The workflow validates the config registry and builds the site with `npm run build:ci`.
+3. It refreshes the archive and resume PDFs through `ensure-release-pdfs`, which regenerates a PDF only when its source changed and keeps each one in a GitHub release (`archive-pdfs`, `resume-pdf`).
+4. It assumes the deploy role through GitHub OIDC and syncs `dist/` to S3 in two passes (see [Cache Headers](#cache-headers)).
+5. It invalidates the CloudFront path `/`.
+6. The site is live at https://kyle.skrinak.com/.
 
-### AWS IAM Setup
+The workflow logs whether the Cloudflare token has a value, and it deploys either way.
 
-Create an IAM role with the following trust policy:
+### Cache Headers
+
+The S3 sync sets two cache tiers:
+
+- **`_astro/` and `pagefind/`**: 1 year with the `immutable` flag. The build versions the `_astro/` file names and Pagefind's `.pf_meta`, index, and fragment file names. `pagefind.js`, `pagefind-entry.json`, the `wasm.*.pagefind` files, and Pagefind's UI, worker, and highlight files keep fixed names under the same header, and the `/` invalidation doesn't reach them.
+- **Everything else**, HTML and any JS or CSS outside `_astro/`: 5 minutes (`max-age=300`). The resume's `.docx` and `.txt` get the same header, with an explicit Content-Type.
+
+The invalidation covers `/` only; every other page relies on its 5-minute `max-age`.
+
+### AWS Resources
+
+Each entry says how to recreate it. The deploy role's two policies follow the list.
+
+- **S3 bucket `kyle.skrinak.com`**: holds the built site. All four Block Public Access settings are on, and the bucket policy grants `cloudfront.amazonaws.com` `s3:GetObject` and `s3:ListBucket` only when `AWS:SourceArn` names the distribution. Recreate: create the bucket with Block Public Access on, add that bucket policy once the distribution exists, set `AWS_S3_BUCKET` to the bucket's name, and run `production-deploy.yml` from `main` to fill it.
+- **CloudFront distribution**: serves the bucket at kyle.skrinak.com. Recreate: create a distribution with the settings below, then set `AWS_CLOUDFRONT_DISTRIBUTION_ID` to the new ID.
+  - Origin: the bucket's S3 REST endpoint, with an origin access control that signs every request (SigV4)
+  - Default root object: `index.html`; the function passes `/` through and leaves it to this setting
+  - Custom error response: 404 → `/404.html`, with response code 404 and an error caching TTL of 0
+  - Cache policy: the managed `CachingOptimized` policy, which ignores query strings
+  - Viewer request: the `Redirect_Trailing_Slash` function
+  - Alternate domain: `kyle.skrinak.com`, with the ACM certificate below
+- **ACM certificate `*.skrinak.com`**: in `us-east-1`, the only region CloudFront reads certificates from. ACM validates it through a CNAME record in the Route 53 zone and renews it only while that record exists. Recreate: request the certificate in ACM in `us-east-1`, and add its validation CNAME to the Route 53 zone.
+- **Route 53 hosted zone `skrinak.com`**: holds an A alias record that points kyle.skrinak.com at the distribution, the certificate's validation CNAME, and the TXT record that verifies the site for Google Search Console. Recreate: add the alias record, and add the TXT value that Search Console gives.
+- **CloudFront function `Redirect_Trailing_Slash`**: adds trailing slashes and answers the legacy-URL redirects. [`infra/cloudfront/redirect-trailing-slash.js`](../../infra/cloudfront/redirect-trailing-slash.js) holds the source, and `infra/cloudfront/test-cases.json` holds its tests. Recreate or update: `./infra/cloudfront/deploy.sh` stages and tests it, `--publish` promotes it to LIVE, `--verify` checks production with curl and changes nothing, `--list-rollbacks` lists the saved LIVE snapshots, and `--rollback FILE` republishes a saved LIVE snapshot (`--yes` skips its confirmation prompt). The script needs admin credentials, not the deploy role.
+- **CloudFront access logging**: off. The log bucket `kyle-skrinak-com-cf-logs` exists. `./infra/cloudfront/enable-logging.sh --apply` creates the log bucket when it's missing and turns logging on, `--disable` turns it off, and `--verify` shows the current state.
+- **IAM OIDC provider** for `token.actions.githubusercontent.com`, with the audience `sts.amazonaws.com`. Recreate: IAM → Identity providers → Add provider → OpenID Connect.
+- **IAM role `GitHubPagesDeployer`**: the deploy role, with the trust policy and permissions policy below. Recreate: create the role with both policies, and set `AWS_DEPLOY_ROLE` to its name.
+
+### Deploy Role Trust Policy
+
+`production-deploy.yml`'s job names the `production` environment, so the OIDC token GitHub issues carries the subject `repo:kyleskrinak/kyleskrinak.github.io:environment:production`, not a branch ref. The environment's branch rule supplies the `main`-only limit.
 
 ```json
 {
@@ -32,10 +64,8 @@ Create an IAM role with the following trust policy:
       "Action": "sts:AssumeRoleWithWebIdentity",
       "Condition": {
         "StringEquals": {
-          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
-        },
-        "StringLike": {
-          "token.actions.githubusercontent.com:sub": "repo:kyleskrinak/kyleskrinak.github.io:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": "repo:kyleskrinak/kyleskrinak.github.io:environment:production"
         }
       }
     }
@@ -43,7 +73,7 @@ Create an IAM role with the following trust policy:
 }
 ```
 
-Attach a policy with these permissions:
+### Deploy Role Permissions Policy
 
 ```json
 {
@@ -75,25 +105,29 @@ Attach a policy with these permissions:
 
 ### GitHub Repository Configuration
 
-Configure in GitHub repository settings (Settings → Secrets and variables → Actions):
+Settings → Secrets and variables → Actions holds both tables below. GitHub doesn't mask variables, so the deploy logs print them; secrets hold the values that must stay private. To recreate an entry, add it under the **Variables** or **Secrets** tab with the same name.
 
-**Repository Variables** (used for AWS deployment):
-| Variable Name | Value |
-|---------------|-------|
-| `AWS_ACCOUNT_ID` | Your AWS account ID |
-| `AWS_DEPLOY_ROLE` | Name of the IAM role created above (e.g., `astro-deploy-role`) |
-| `AWS_REGION` | AWS region (e.g., `us-east-1`) |
-| `AWS_S3_BUCKET` | S3 bucket name (e.g., `kyle.skrinak.com`) |
-| `AWS_CLOUDFRONT_DISTRIBUTION_ID` | CloudFront distribution ID |
+**Repository Variables**:
+| Variable Name | Read by | Value |
+|---------------|---------|-------|
+| `AWS_ACCOUNT_ID` | `production-deploy.yml` | The AWS account ID |
+| `AWS_DEPLOY_ROLE` | `production-deploy.yml` | `GitHubPagesDeployer` |
+| `AWS_REGION` | `production-deploy.yml` | `us-west-2` |
+| `AWS_S3_BUCKET` | `production-deploy.yml` | `kyle.skrinak.com` |
+| `AWS_CLOUDFRONT_DISTRIBUTION_ID` | `production-deploy.yml` | The CloudFront distribution ID |
+| `NOTION_BLOG_BACKLOG_DATA_SOURCE_ID` | `notion-migrate.yml` | The Notion blog backlog's data source ID |
 
-**Repository Secrets** (used for analytics tokens):
-| Secret Name | Value |
-|-------------|-------|
-| `CLOUDFLARE_TOKEN_PROD` | Cloudflare Web Analytics token (production) |
+**Repository Secrets**:
+| Secret Name | Read by | Value |
+|-------------|---------|-------|
+| `CLOUDFLARE_TOKEN_PROD` | `production-deploy.yml` (as `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`), `secrets-check.yml` | Cloudflare Web Analytics token |
+| `NOTION_API_TOKEN` | `notion-migrate.yml` | Notion integration token |
+
+GitHub supplies `GITHUB_TOKEN` to every run; it needs no entry.
 
 ### Verifying Secrets Configuration
 
-Use the manual **secrets-check.yml** workflow to verify tokens are configured:
+Use the manual **secrets-check.yml** workflow to confirm that the repo holds the Cloudflare token:
 
 ```bash
 # Via GitHub UI: Actions → Secrets Check → Run workflow
@@ -103,52 +137,15 @@ gh workflow run secrets-check.yml
 
 This workflow checks the production Cloudflare Analytics token without exposing its value.
 
-### Process
-
-1. Push code to the `main` branch
-2. GitHub Actions automatically builds the site
-3. Build is uploaded to S3
-4. CloudFront cache is invalidated
-5. Site is live at https://kyle.skrinak.com/
-
-### Cache Headers
-
-The production workflow sets up intelligent caching:
-
-- **HTML files**: 5 minutes (for frequent updates)
-- **JS/CSS**: 1 hour (for moderate caching)
-- **Assets** (`_astro/`, `pagefind/`): 1 year with `immutable` flag (versioned by build)
-
 ## Environment Variables
 
-### Local Development
-
-Create a `.env.local` file (not committed to git) with:
-
-```env
-# Cloudflare Web Analytics (production)
-PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=your_cloudflare_token
-```
-
-### CI/CD Environment Variables
-
-Configure in GitHub repository settings (Settings → Secrets and variables → Actions):
-
-**Analytics Secrets**:
-- `CLOUDFLARE_TOKEN_PROD` - Production Cloudflare Web Analytics token (required for production analytics)
-
-**AWS Deployment Variables** (see AWS IAM Setup section above):
-- `AWS_ACCOUNT_ID` - Your AWS account ID
-- `AWS_DEPLOY_ROLE` - IAM role name for deployment
-- `AWS_REGION` - AWS region
-- `AWS_S3_BUCKET` - S3 bucket name
-- `AWS_CLOUDFRONT_DISTRIBUTION_ID` - CloudFront distribution ID
+[GitFlow: Environment Variables](./gitflow.md#environment-variables) covers local builds and the config registry.
 
 **How Analytics Work**:
-- Cloudflare beacon loads only in production (`import.meta.env.PROD === true`) when token is present
+- The Cloudflare beacon loads only in production (`import.meta.env.PROD === true`) when the build sets the token
 - Respects Do Not Track (DNT) and Global Privacy Control (GPC) signals
 - No cookies, minimal data collection
-- See `docs/operations/build-configuration.md` for detailed analytics configuration
+- See [Build & Configuration Guide: Analytics](./build-configuration.md#analytics) for the analytics configuration
 
 ## Monitoring Deployments
 
@@ -159,12 +156,7 @@ View deployment status in the repository Actions tab:
 
 ### CloudFront
 
-Monitor cache performance and create-invalidation metrics in AWS CloudFront console.
-
-### Link Validation
-
-Daily link validation runs and creates GitHub issues for broken links. View in:
-- Issues: https://github.com/kyleskrinak/kyleskrinak.github.io/issues
+The AWS CloudFront console shows the distribution's cache statistics under Reports & analytics, and each invalidation's status on the distribution's Invalidations tab.
 
 ## Troubleshooting
 
@@ -178,15 +170,15 @@ Daily link validation runs and creates GitHub issues for broken links. View in:
 ### S3 Upload Fails
 
 1. Verify AWS credentials and permissions
-2. Check S3 bucket name in secrets
-3. Ensure IAM role trust policy is correct
+2. Check `AWS_S3_BUCKET` in the repo variables
+3. Ensure the deploy role's trust policy matches the subject in [Deploy Role Trust Policy](#deploy-role-trust-policy)
 4. Review CloudTrail for access denied errors
 
 ### CloudFront Not Updating
 
-1. Verify CloudFront distribution ID in secrets
+1. Verify `AWS_CLOUDFRONT_DISTRIBUTION_ID` in the repo variables
 2. Check CloudFront invalidation status in AWS console
-3. Verify invalidation path is correct (`/*`)
+3. Wait up to 5 minutes: the invalidation covers `/` only, and every other page refreshes when its `max-age` runs out
 4. Clear browser cache or use incognito mode
 
 ## Local Preview
@@ -201,39 +193,30 @@ npm run preview
 
 ## Rollback
 
-`main` takes only promotion PRs, so a rollback reverts the promotion through `develop`: `git revert -m 1 <promotion-merge-commit>` on a branch off `develop`, a PR to `develop`, and then a promotion PR. The deploy on that merge syncs S3 and invalidates the CloudFront cache, and the rollback goes live within minutes. [GitFlow: If Production is Broken](./gitflow.md#if-production-is-broken) lists the steps.
+`main` takes only promotion PRs, so a rollback reverts the promotion through `develop`: `git revert -m 1 <promotion-merge-commit>` on a branch off `develop`, a PR to `develop`, and then a promotion PR. The deploy on that merge syncs S3 and invalidates the CloudFront cache, and the rollback goes live within minutes. [GitFlow: If Production Breaks](./gitflow.md#if-production-breaks) lists the steps.
 
-## Build Optimization
-
-Build size and performance metrics:
-
-- Typical build size: ~50MB (includes optimized images)
-- Build time: ~1-2 minutes
-- Pagefind index: ~200KB (compressed)
-- All pages: ~40 HTML files
-
-Monitor in GitHub Actions logs.
+A manual dispatch redeploys `main`'s tip. Re-running an older deploy run redeploys that run's commit, and production then differs from `main` until the next deploy. Roll back with the revert in [If Production Breaks](./gitflow.md#if-production-breaks) instead.
 
 ## Automated Quality Gates
 
-PRs to `develop` run visual regression tests as a gate. Additional quality checks run on scheduled intervals:
+PRs to `develop` must pass three checks: unit tests, the npm signature audit, and visual regression ([GitFlow: Key Rules](./gitflow.md#key-rules)). Additional quality checks run on a schedule:
 
 ### Visual Regression Testing
 
 **Workflow**: `pr-visual-check.yml` — runs on PRs targeting `develop`.
-Compares against committed baselines in `tests/visual/visual-regression.spec.ts-snapshots/`, then runs the `seo` project against the same preview server. That second step covers machine-readable markup contracts a screenshot diff cannot see — robots directives, canonical URLs, and the representative h-card.
-On failure, diff artifacts are uploaded. To update baselines after an intentional visual change, run `npm run test:visual:baseline:docker` (matches CI's Ubuntu font rendering — a bare macOS baseline will fail this gate on font-height drift alone) and commit the updated snapshots.
+Compares screenshots against the baselines in `tests/visual/visual-regression.spec.ts-snapshots/`, then runs the `seo` project against the same preview server. That second step covers machine-readable markup contracts a screenshot diff cannot see — robots directives, canonical URLs, and the representative h-card.
+On failure, the workflow uploads the diff images as an artifact. To update baselines after an intentional visual change, run `npm run test:visual:baseline:docker` (matches CI's Ubuntu font rendering — a bare macOS baseline will fail this gate on font-height drift alone) and commit the new snapshots.
 
 ### Link Validation
 
-Nightly `linkwatch.yml` workflow checks for broken links:
+The nightly `linkwatch.yml` workflow runs the link check:
 - Runs htmltest + browser verification
-- Creates GitHub issue if genuinely broken links found
-- Filters out bot-detected false positives (403s that work in browser)
+- Opens or updates a GitHub issue when the link check fails
+- Rechecks each htmltest link failure in a browser. A link that loads there, such as one on a site that answers bots with a 403, doesn't fail the check, and the report lists it as context
 
 See also:
-- `/docs/testing/visual-regression.md` - Visual regression details
-- `/docs/link-checking.md` - Link validation workflow
+- [Visual Regression Testing](../testing/visual-regression.md): visual regression details
+- [Link Checking Process](../link-checking.md): the link validation workflow
 
 ## Common Build & Configuration Issues
 
@@ -243,8 +226,8 @@ See also:
 
 **Check**:
 1. Verify search assets exist: `aws s3 ls s3://kyle.skrinak.com/pagefind/`
-2. Check CloudFront distribution includes `pagefind/*` paths
-3. Check browser console for errors
+2. Check that the metadata file the live `pagefind-entry.json` names exists. The deploy's `--delete` removes the previous build's hashed files, while browsers and CloudFront can hold an old `pagefind-entry.json` for up to a year (see [Cache Headers](#cache-headers)). Read `languages.en.hash` from `curl -s https://kyle.skrinak.com/pagefind/pagefind-entry.json`; the value already carries its `en_` prefix. Then `curl -sI https://kyle.skrinak.com/pagefind/pagefind.<hash>.pf_meta` should return 200.
+3. Check the browser console for errors
 
 **Reference**: [Build & Configuration Guide](./build-configuration.md#pagefind)
 

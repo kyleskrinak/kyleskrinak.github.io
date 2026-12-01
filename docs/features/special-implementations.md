@@ -10,7 +10,7 @@ This document catalogs special use cases, custom implementations, and unique con
 
 - Astro project structure and configuration
 - Content Collections with Zod schemas
-- Dynamic routing for blog, categories, tags
+- Dynamic routing for blog, categories, and tags
 - RSS feed generation
 - Sitemap generation
 - Pagefind search integration
@@ -27,11 +27,11 @@ This document catalogs special use cases, custom implementations, and unique con
 
 **The Challenge**:
 - Inherited 8 Reveal.js presentations from Jekyll
-- Originally embedded in blog at `/presentations/*.html`
+- The Jekyll blog embedded them at `/presentations/*.html`
 - Needed clean migration to Astro
 
 **The Solution**:
-- Each deck is a standalone HTML file in `public/presentations/`, deployed with the site at `/presentations/<id>.html`
+- Each deck is a standalone HTML file in `public/presentations/`, and it deploys with the site at `/presentations/<id>.html`
 - `src/data/presentations.json` lists the 8 decks; `src/pages/presentations/index.astro` and `src/pages/presentations/[id].astro` build `/presentations/` and `/presentations/<id>/` from it
 - Each deck carries `data-pagefind-body`, so Pagefind indexes it
 - Rationale (CHANGELOG.md): "SEO optimization, simplicity, no client-side framework overhead"
@@ -49,7 +49,7 @@ This document catalogs special use cases, custom implementations, and unique con
 **Why This is Custom**:
 - Most blogs don't have embedded presentations
 - Most use external services (Google Slides, etc.) instead
-- Slidev is designed for single projects, not batch deployment
+- Slidev targets single projects, not batch deployment
 
 **Note**: `npm run build` doesn't run the converter. After editing a source, run `npm run build:presentations` and commit the regenerated HTML.
 
@@ -85,8 +85,8 @@ npm run build:presentations
 
 **The Implementation**:
 - Playwright visual regression tests for key pages
-- Baselines committed to `tests/visual/visual-regression.spec.ts-snapshots/`
-- Run locally during development, and enforced as a CI gate on PRs targeting `develop` (`.github/workflows/pr-visual-check.yml`)
+- The repo holds the baselines in `tests/visual/visual-regression.spec.ts-snapshots/`
+- You run the tests locally during development, and `.github/workflows/pr-visual-check.yml` enforces them as a CI gate on PRs to `develop`
 
 **Why This is Custom**:
 Most projects use Percy.io, Chromatic, or other cloud services. This project maintains baselines in the repo and enforces them via a GitHub Actions gate instead of a third-party visual diffing service.
@@ -99,13 +99,13 @@ Most projects use Percy.io, Chromatic, or other cloud services. This project mai
 - ✅ No cloud service cost
 - ✅ Full control over baseline storage
 - ✅ Automated PR regression check against committed baselines
-- ⚠️ No visual diff UI in PR (diffs uploaded as a workflow artifact on failure)
+- ⚠️ No visual diff UI in PR (pr-visual-check uploads the diffs as a workflow artifact on failure)
 
 ---
 
 #### 4. **Migration Scripts** (One-Time Use)
 
-**Note**: These scripts were used during the Jekyll→Astro migration and have been removed from the repository after completion. Listed here for historical reference:
+**Note**: The Jekyll→Astro migration ran these scripts, and a commit removed them after the migration finished. This list records them for reference:
 
 - `migrate-posts.js` - Converted 36 Jekyll posts → Astro
 - `migrate-pages.js` - Converted 9 Jekyll pages → Astro
@@ -113,11 +113,11 @@ Most projects use Percy.io, Chromatic, or other cloud services. This project mai
 - `fix-yaml.js` - Fixed YAML indentation issues
 - `add-descriptions.js` - Added missing post descriptions
 
-**Status**: ✅ Complete, scripts removed after successful migration
+**Status**: ✅ Complete; the repo no longer holds the scripts
 
 **Reusability**:
 - Not reusable as-is (Jekyll-specific)
-- Could be adapted for other static site generators
+- A developer could adapt them for other static site generators
 - Good examples of content transformation patterns
 
 ---
@@ -127,10 +127,10 @@ Most projects use Percy.io, Chromatic, or other cloud services. This project mai
 ### Content Collections
 
 ✅ **File**: `src/content.config.ts`
-✅ **Standard**: Yes - Astro recommended approach
+✅ **Standard**: Yes - the approach Astro recommends
 ✅ **Reusable**: Yes - can adapt schema for other projects
 
-Two collections defined:
+It defines two collections:
 - `posts` - Blog posts, in `src/content/posts/`
 - `pages` - Static pages (about, lchf, resume), in `src/content/pages/`
 
@@ -149,15 +149,15 @@ Zod schemas enforce type safety on all content.
 ### Search with Pagefind
 
 ✅ **Status**: Integrated and working
-✅ **Standard**: Yes - recommended for static sites
-✅ **Customization**: None needed (uses defaults)
+✅ **Standard**: Yes - a common search tool for static sites
+✅ **Customization**: None (Pagefind's defaults)
 
 Indexes the post pages (`data-pagefind-body` in `src/pages/posts/[...slug]/index.astro`) and the 8 presentation decks.
 
 ### Analytics
 
 ✅ **Files**:
-- `src/components/CloudflareBeacon.astro`, inserted in `src/layouts/Layout.astro` - Cloudflare Web Analytics beacon (gated on `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`, production builds only); the loader script is in `src/components/CloudflareBeaconScript.astro`
+- `src/components/CloudflareBeacon.astro`, which `src/layouts/Layout.astro` includes - Cloudflare Web Analytics beacon (it renders only in production builds that set `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`); the loader script lives in `src/components/CloudflareBeaconScript.astro`
 
 ✅ **Standard**: Yes - standard integration
 
@@ -208,7 +208,7 @@ export default defineConfig({
 });
 ```
 
-Excerpt. The full file also sets i18n, the markdown plugins, the Fonts API and the env schema. It has no sitemap integration: the site serves `/sitemap.xml` from `src/pages/sitemap.xml.ts`.
+Excerpt. The full file also sets i18n, the markdown plugins, the Fonts API, and the env schema. It has no sitemap integration: the site serves `/sitemap.xml` from `src/pages/sitemap.xml.ts`.
 
 ✅ **Standard**: Yes, upstream AstroPaper's config with the site's overrides (see `UPSTREAM.md`)
 
@@ -218,9 +218,9 @@ Excerpt. The full file also sets i18n, the markdown plugins, the Fonts API and t
 
 Defines two collections with strict Zod validation:
 - Blog posts: title, pubDatetime, description, categories, tags, etc.
-- Pages: title, plus optional description, permalink, toc and the resume's fields
+- Pages: title, plus optional description, permalink, toc, and the resume's fields
 
-✅ **Standard**: Yes, Astro recommended approach
+✅ **Standard**: Yes, the approach Astro recommends
 
 ### Environment Variables
 
@@ -236,17 +236,17 @@ PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=your_token_here    # Cloudflare Web Analytics
 
 ### Production (AWS S3 + CloudFront)
 
-✅ **Trigger**: Push to `main` branch
+✅ **Trigger**: Push to `main`, or a manual dispatch from `main`
 ✅ **Process**: GitHub Actions → Build → S3 Sync → CloudFront Invalidation
 ✅ **Cache Strategy**:
   - `_astro/*` and `pagefind/*`: 1 year (immutable)
   - Everything else, HTML included: 5 minutes
 
-✅ **Standard**: Yes, recommended AWS deployment pattern
+✅ **Standard**: Yes, a standard AWS deployment pattern
 
 ---
 
-## What Should NOT Be Changed
+## What Not to Change
 
 ### ❌ Don't:
 
@@ -272,9 +272,9 @@ PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=your_token_here    # Cloudflare Web Analytics
 
 ### Adding New Blog Posts
 
-1. Create `src/content/posts/YYYY-MM-DD-slug/index.md`, with any post images co-located in that
+1. Create `src/content/posts/YYYY-MM-DD-slug/index.md`, with any post images in that same
    directory (or scaffold it: `npm run new-post -- YYYY-MM-DD-slug`)
-2. Include required front matter (title, pubDatetime, description)
+2. Include required front matter (title, pubDatetime, and description)
 3. Optional: categories, tags
 4. Build: `npm run build`
 
@@ -282,7 +282,7 @@ PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=your_token_here    # Cloudflare Web Analytics
 
 1. Create `src/content/pages/page-slug.md`, or `src/content/pages/page-slug/index.md` with co-located images
 2. Include required front matter (title)
-3. Add a route file in `src/pages/` that reads the entry, as `about.astro`, `lchf.astro` and `resume.astro` do
+3. Add a route file in `src/pages/` that reads the entry, as `about.astro`, `lchf.astro`, and `resume.astro` do
 4. Build: `npm run build`
 
 ### Updating Presentations
@@ -302,9 +302,9 @@ PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=your_token_here    # Cloudflare Web Analytics
 
 ### Decision 1: Content Collections + Zod
 
-**Why**: Type safety, schema validation, Astro best practice
+**Why**: Type safety, schema validation, and Astro best practice
 
-**Alternative Considered**: Raw MDX without schema
+**Alternative**: Raw MDX without schema
 - ❌ No type checking
 - ❌ Easier to create invalid content
 - ✅ Collections approach is better
@@ -313,27 +313,17 @@ PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=your_token_here    # Cloudflare Web Analytics
 
 **Why** (CHANGELOG.md): SEO optimization, simplicity, no client-side framework overhead
 
-**How**: Each deck is a static HTML file in `public/presentations/`, deployed with the site. The Astro build doesn't render the decks.
+**How**: Each deck is a static HTML file in `public/presentations/`, and it deploys with the site. The Astro build doesn't render the decks.
 
 ### Decision 3: AWS S3 + CloudFront
 
-**Why**: Performance, caching strategy, scalability
+**Why**: Performance, caching strategy, and scalability
 
-**Alternative Considered**: GitHub Pages for everything
+**Alternative**: GitHub Pages for everything
 - ✅ Free
 - ❌ No caching control
 - ❌ No CDN optimization
 - ✅ AWS approach is better for performance
-
----
-
-## Future Enhancements (Non-Breaking)
-
-These can be added without changing core architecture:
-
-- ✓ Add more analytics (Plausible, etc.)
-- ✓ Add a comment system (Giscus, etc.)
-- ✓ Add related posts sidebar
 
 ---
 
@@ -342,14 +332,14 @@ These can be added without changing core architecture:
 | File | Purpose |
 |------|---------|
 | `CHANGELOG.md` | Migration history and technical decisions (see "Jekyll → Astro Migration" section) |
-| `docs/operations/deployment.md` | AWS setup, GitHub secrets, troubleshooting |
+| `docs/operations/deployment.md` | AWS setup, GitHub secrets, and troubleshooting |
 | `docs/features/special-implementations.md` | This file - unique features & decisions |
 
 ---
 
 ## Summary
 
-✅ **Best Practices Used**:
+✅ **Best Practices in Use**:
 - Astro framework and patterns
 - Content Collections + Zod
 - GitHub Actions CI/CD
@@ -359,7 +349,7 @@ These can be added without changing core architecture:
 
 ⚠️ **Custom/Non-Standard Elements**:
 - Presentation handling (standalone HTML decks in `public/presentations/`)
-- Migration scripts (one-time use, now removed)
+- Migration scripts (one-time use, now gone from the repo)
 - Custom markdown converter (`scripts/build-presentations.js`, run apart from the main build)
 
-**Recommendation**: For future projects, follow the **standard practices** documented here. The **custom elements** are specific to this blog's history and should not be replicated in new projects.
+**Recommendation**: For future projects, follow the **standard practices** this file lists. The **custom elements** belong to this blog's history; don't copy them into new projects.
