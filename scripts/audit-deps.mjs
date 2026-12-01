@@ -41,7 +41,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { isEntryPoint } from './lib/entry-point.mjs';
 
 const RECENT_THRESHOLD_DAYS = 7;
 const DORMANT_REVIVAL_DAYS = 2 * 365.25;
@@ -196,7 +196,7 @@ function readWorkingLockfile() {
 }
 
 // CLI entry — only runs when invoked directly, not when imported by tests.
-if (fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isEntryPoint(import.meta.url)) {
 	const args = process.argv.slice(2);
 	let pkgSpec = null;
 	let baseRef = null;

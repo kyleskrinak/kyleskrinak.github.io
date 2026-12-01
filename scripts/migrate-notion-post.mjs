@@ -37,7 +37,7 @@ import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { readdir, appendFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isEntryPoint } from './lib/entry-point.mjs';
 import { stringify as stringifyYaml } from 'yaml';
 import kebabcase from 'lodash.kebabcase';
 import slugify from 'slugify';
@@ -499,10 +499,7 @@ async function main() {
 // Only run when invoked directly, so the pure functions above stay importable
 // (e.g. by tests/unit/migrate-notion-post.test.mjs) without instantiating the
 // Notion client or exiting the process.
-if (
-	process.argv[1] &&
-	import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+if (isEntryPoint(import.meta.url)) {
 	main().catch(err => {
 		console.error(err.stack || err.message || err);
 		process.exit(1);

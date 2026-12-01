@@ -1,0 +1,120 @@
+name: Maintenance reminders
+
+on:
+  schedule:
+    # Fires at 06:41 UTC on the 1st of each month. GitHub can delay or drop
+    # a scheduled run under high load, which its docs say includes the top
+    # of every hour. An odd minute in an early UTC hour avoids that peak.
+    - cron: "41 6 1 * *"
+  workflow_dispatch:
+    inputs:
+      list:
+        description: The Maintenance Guide list to open as an issue
+        type: choice
+        options:
+          - monthly
+          - quarterly
+        default: monthly
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: maintenance-reminder
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  open-issues:
+    name: Open maintenance reminder issues
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Plan the lists
+        id: plan
+        env:
+          GH_EVENT: ${{ github.event_name }}
+          INPUT_LIST: ${{ inputs.list }}
+        run: |
+          if [ "$GH_EVENT" = "workflow_dispatch" ]; then
+            case "$INPUT_LIST" in
+              monthly|quarterly) LISTS="$INPUT_LIST" ;;
+              *) echo "Unexpected list: $INPUT_LIST" >&2; exit 1 ;;
+            esac
+          else
+            # The monthly list runs every month; the quarterly list also
+            # runs in the first month of each quarter.
+            case "$(date -u +%-m)" in
+              1|4|7|10) LISTS="monthly quarterly" ;;
+              *)        LISTS="monthly" ;;
+            esac
+          fi
+          echo "Lists to open: $LISTS"
+          echo "lists=$LISTS" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the Maintenance Guide and the checklist script
+        # SHA pin (v4.3.1).
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs/operations/maintenance.md
+            scripts/maintenance-checklist.mjs
+            scripts/lib/entry-point.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Ensure labels exist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # --force updates a label that already exists, so the step fails
+          # only on a real error.
+          gh label create "maintenance" --color "1d76db" --description "Site maintenance tasks" --force
+          gh label create "recurring" --color "e4e669" --description "Scheduled recurring tasks" --force
+
+      - name: Open the issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          LISTS: ${{ steps.plan.outputs.lists }}
+          GUIDE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/docs/operations/maintenance.md
+        run: |
+          YEAR=$(date -u +%Y)
+          MONTH=$(date -u +%m)
+          QUARTER=$(( (10#$MONTH - 1) / 3 + 1 ))
+          TODAY=$(date -u +%F)
+          OPEN_TITLES=$(gh issue list --state open --limit 500 --json title --jq '.[].title')
+
+          for LIST in $LISTS; do
+            case "$LIST" in
+              monthly)   HEADING="Monthly";   TITLE="Monthly maintenance — $YEAR-$MONTH" ;;
+              quarterly) HEADING="Quarterly"; TITLE="Quarterly maintenance — $YEAR Q$QUARTER" ;;
+              *)         echo "Unexpected list: $LIST" >&2; exit 1 ;;
+            esac
+
+            if grep -qxF "$TITLE" <<<"$OPEN_TITLES"; then
+              echo "Issue '$TITLE' already open; skipping."
+              continue
+            fi
+
+            ITEMS="$RUNNER_TEMP/$LIST-items.md"
+            BODY="$RUNNER_TEMP/$LIST-body.md"
+            node scripts/maintenance-checklist.mjs "$LIST" > "$ITEMS"
+
+            {
+              echo "This workflow copied the [$HEADING list]($GUIDE_URL#$LIST) from the Maintenance Guide on $TODAY. Check off each item as you finish it, and close the issue when you finish the list."
+              echo
+              cat "$ITEMS"
+            } > "$BODY"
+
+            gh issue create \
+              --title "$TITLE" \
+              --label "maintenance,recurring" \
+              --body-file "$BODY"
+          done
