@@ -44,9 +44,9 @@ jobs:
         # Enforcement (exit 1 on missing) is in secrets-check.yml (workflow_dispatch).
         run: |
           if [ -n "${PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN:-}" ]; then
-            echo "Cloudflare production token is set (masked)."
+            echo "The production Cloudflare token holds a value (GitHub masks it)."
           else
-            echo "Cloudflare production token is NOT set."
+            echo "The production Cloudflare token holds no value."
           fi
         env:
           PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN_PROD }}
