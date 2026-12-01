@@ -27,7 +27,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isEntryPoint } from "./lib/entry-point.mjs";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { parseFlags, parsePreviewPort } from "./lib/pdf-helpers.mjs";
 import { outputPaths, parseFormats } from "./lib/resume-formats.mjs";
@@ -368,7 +368,7 @@ async function main() {
   });
 }
 
-if (fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isEntryPoint(import.meta.url)) {
   main().catch(err => {
     console.error(`✘ ${err.message}`);
     process.exit(1);

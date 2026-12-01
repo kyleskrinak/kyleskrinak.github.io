@@ -17,6 +17,10 @@ flowchart LR
   M1["nightly linkwatch: link check fails"] --> IS["tracking issue"]
   M2["nightly weightwatch: production over budget"] --> IS
   IS --> TR["Kyle triages on the notice; a session fixes it on his ask; Kyle closes the issue"]
+  M3["a linkwatch or weightwatch run fails any other way: a step before the check, or any weightwatch error"] --> FN["GitHub's failed-run notice, with no issue comment"]
+  FN --> PU{"production unreachable?"}
+  PU -- yes --> CF["Kyle checks the CloudFront distribution and the latest production-deploy run"]
+  PU -- no --> FT["Kyle triages on the notice; a session fixes the cause on his ask"]
 ```
 
 ## Audits
@@ -25,10 +29,23 @@ flowchart LR
 flowchart LR
   G1["every PR to develop"] --> G2["unit-tests, supply-chain-audit, and pr-visual-check; develop requires all three to pass"]
   G3["every push to develop"] --> G4["unit-tests and supply-chain-audit"]
-  A1["quarterly, and after each upstream merge"] --> A2["Lighthouse accessibility and performance, light and dark"]
-  A3["quarterly"] --> A4["security settings checklist and inventory check"]
+  A1["the quarterly maintenance issue, and each upstream merge"] --> A2["Lighthouse accessibility and performance, light and dark"]
+  A3["the quarterly maintenance issue"] --> A4["security settings checklist and inventory check"]
   A2 --> F["Kyle fixes a finding or opens an issue for it"]
   A4 --> F
+```
+
+## Maintenance Issues
+
+```mermaid
+flowchart LR
+  T["maintenance-reminder.yml, the 1st of each month"] --> MI["monthly maintenance issue: the Monthly list"]
+  T -- "January, April, July, and October" --> QI["quarterly maintenance issue: the Quarterly list"]
+  MI --> W["Kyle works the list; a session works an item when he asks"]
+  QI --> W
+  W --> C["Kyle closes the issue when he finishes the list"]
+  T -- "a list it can't copy, or a gh error" --> FR["the run fails: GitHub's failed-run notice, and no issue for that list"]
+  FR --> RD["a session fixes the cause on Kyle's ask; after any fix reaches main, Kyle dispatches the workflow for each missed list"]
 ```
 
 ## Automated
@@ -36,11 +53,12 @@ flowchart LR
 These run without anyone starting them:
 
 - **`linkwatch.yml`** (nightly): builds the site, runs the [two-tier link check](../link-checking.md), and opens or updates a tracking issue when the link check fails.
-- **`weightwatch.yml`** (nightly): measures production's page weight against a 512 KiB budget, and opens or updates a tracking issue when the site goes over. When it can't reach production, the run fails and opens no issue.
+- **`weightwatch.yml`** (nightly): measures production's page weight against a 512 KiB budget, and opens or updates a tracking issue when the site goes over. When it can't reach production, or hits any other error, the run fails and opens no issue.
+- **`maintenance-reminder.yml`** (the 1st of each month): opens the monthly maintenance issue, which copies the [Monthly](#monthly) list as checkboxes. In January, April, July, and October it also opens the quarterly maintenance issue from the [Quarterly](#quarterly) list. It skips a list whose issue for the period is still open, and fails when it can't find the list's heading. A failed run opens no issue for the list it missed, so GitHub's failed-run notice gives the only signal; after any fix reaches main, Kyle dispatches the workflow for each missed list.
 - **`resume-review-reminder.yml`** (first Monday of January, April, July, and October): opens the quarterly resume review issue.
 - **Renovate** (Mondays before 9am ET): opens dependency PRs to `develop`, plus the weekly lock file maintenance PR. Security PRs skip the 7-day minimum age and the Monday window. See [Supply-Chain Security](./supply-chain.md#automated-updates--renovate).
 
-Kyle triages each tracking issue when its notice arrives, a session fixes it when he asks, and he closes the issue once the fix ships.
+Kyle owns each maintenance issue: a session works an item when he asks, and he closes the issue when he finishes the list. [When Something Breaks](#when-something-breaks) covers the linkwatch and weightwatch issues.
 
 ## Weekly
 
@@ -48,7 +66,6 @@ Kyle triages each tracking issue when its notice arrives, a session fixes it whe
 
 ## Monthly
 
-- Review any linkwatch or weightwatch issue still open
 - Check Cloudflare Web Analytics for traffic patterns
 - Review the "Renovate Dependency Dashboard" issue
 - Confirm Renovate's security path is live: Dependabot alerts on, Dependabot security updates off, and the latest Mend job log doesn't say `No vulnerability alerts enabled for repo` (see [Required GitHub settings](./supply-chain.md#required-github-settings))
@@ -74,7 +91,7 @@ After the run, update the stack page, `src/pages/stack.astro`: the Astro column 
 
 ### Security Settings Checklist
 
-- Settings → Advanced Security: Dependabot alerts on, Dependabot security updates off, secret scanning on, and push protection on
+- Settings → Advanced Security: secret scanning on and push protection on
 - Each workflow in `.github/workflows/` declares a `permissions:` block that grants only what its jobs use
 - The deploy role's trust policy in AWS matches [Deploy Role Trust Policy](./deployment.md#deploy-role-trust-policy)
 
@@ -82,8 +99,7 @@ Run these from the repo root; the `aws` line needs AWS credentials:
 
 ```bash
 R=kyleskrinak/kyleskrinak.github.io
-gh api repos/$R --jq .security_and_analysis      # secret scanning, push protection, and Dependabot security updates
-gh api repos/$R/vulnerability-alerts -i          # HTTP 204 means Dependabot alerts are on
+gh api repos/$R --jq .security_and_analysis      # secret scanning and push protection
 grep -L 'permissions:' .github/workflows/*.yml   # workflows with no permissions block
 gh api repos/$R/actions/oidc/customization/sub   # use_default: true keeps the subject the trust policy expects
 aws iam get-role --role-name GitHubPagesDeployer --query 'Role.AssumeRolePolicyDocument.Statement[].Condition'
@@ -137,6 +153,7 @@ aws route53 list-resource-record-sets --hosted-zone-id "$Z" --query "ResourceRec
 
 - **A change breaks production**: roll back through `develop`, as [If Production Breaks](./gitflow.md#if-production-breaks) describes.
 - **Production unreachable**: a failed weightwatch run is the first sign. Check the CloudFront distribution and the latest production-deploy run; [Deployment Guide: Troubleshooting](./deployment.md#troubleshooting) lists the checks.
+- **A linkwatch or weightwatch issue**: the monitor comments on its issue every night the failure lasts, and it never closes the issue. Kyle triages the issue when its notice arrives, a session fixes it when he asks, and Kyle closes the issue once the fix ships. When the comments stop without a fix and the monitor's nightly runs still succeed, the failure cleared on its own, and Kyle closes the issue then. Each monitor comments only when its check reports a failure: a failed link check, or production over budget. Any other failure ends the run without a comment, and GitHub's failed-run notice then gives the only signal. Those failures include a failed step before the check, such as linkwatch's build, and any weightwatch error, such as an unreachable production.
 - **A security advisory**: Kyle decides when the Renovate security PR arrives. A critical or high advisory gets a promotion right away, after the audit. A moderate or low one rides the Monday batch.
 - **Lost or broken infrastructure**: git holds the source, and the [AWS Resources](./deployment.md#aws-resources) list says how to recreate each piece.
 

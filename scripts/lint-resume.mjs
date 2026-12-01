@@ -22,7 +22,7 @@
  * Exit 1 and print violations to stderr if any check fails.
  * Exit 0 and print a summary line on success.
  */
-import { fileURLToPath } from 'node:url';
+import { isEntryPoint } from './lib/entry-point.mjs';
 import { isEmployerLine } from '../src/lib/resume-sections.mjs';
 import { RESUME_SOURCE, readResumeSource } from './lib/resume-source.mjs';
 
@@ -206,4 +206,4 @@ function main() {
 	process.stdout.write(`lint-resume: ${sections.length} section(s) checked, 0 violation(s).\n`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (isEntryPoint(import.meta.url)) main();
