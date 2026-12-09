@@ -1,6 +1,6 @@
 # Upstream: AstroPaper
 
-The site's theme is [AstroPaper](https://github.com/satnaing/astro-paper) by [Sat Naing](https://satnaing.dev) and [contributors](https://github.com/satnaing/astro-paper/graphs/contributors), under the MIT license in `LICENSE`. The site tracks upstream `main` with git merges, following upstream's own guide ("Updating AstroPaper using Git"). Issue #443 made the first merge. `git merge-base HEAD astro-paper/main` names the last upstream commit merged.
+The site's theme is [AstroPaper](https://github.com/satnaing/astro-paper) by [Sat Naing](https://satnaing.dev) and [contributors](https://github.com/satnaing/astro-paper/graphs/contributors), under the MIT license in `LICENSE`. The site tracks upstream `main` with git merges, following upstream's own guide ("Updating AstroPaper using Git"). Issue #443 made the first merge. `git merge-base HEAD astro-paper/main` names the last upstream commit the site merged.
 
 ## Remote setup
 
@@ -28,12 +28,12 @@ flowchart LR
 ```
 
 1. `git fetch astro-paper`
-2. `git log --oneline HEAD..astro-paper/main` lists the commits not yet merged. Read them with upstream's release notes.
+2. `git log --oneline HEAD..astro-paper/main` lists the upstream commits the site hasn't merged yet. Read them with upstream's release notes.
 3. From an up-to-date `develop`: `git checkout -b build/update-astro-paper`
 4. `git pull --no-rebase --no-commit astro-paper main`
    - Resolve conflicts by the rules below.
    - Review every added path: `git diff --cached --name-status --diff-filter=A HEAD`. Remove each path rule 5 excludes.
-   - A modify/delete conflict on a file the site dropped resolves to deleted.
+   - Resolve a modify/delete conflict on a file the site dropped by keeping the deletion.
    - If git answers "refusing to merge unrelated histories", a squash merge broke the link to upstream. Stop. Don't add `--allow-unrelated-histories`.
 5. Set `themeMergedVersion` in `src/pages/stack.astro` to the `version` in upstream's `package.json` at the merged commit: `git show astro-paper/main:package.json`. The stack page shows it next to the fork base, 5.5.1.
 6. Run the quality gates in `CLAUDE.md`, the drift check below, and the [Lighthouse audit](docs/operations/maintenance.md#lighthouse-audit).
@@ -56,7 +56,7 @@ git grep -n SITE-OVERRIDE -- . ':!*.md'
 
 - Each `M` path has a row below.
 - Each `D` path is a rule 5 exclusion.
-- `A` paths are site-only files and need no row: the resume, presentations, stack, lchf, archive-book, and categories pages, the Jekyll `[year]` stubs, `sitemap.xml.ts`, `site.webmanifest`, `test-data.json`, and the components, scripts, and tests behind them.
+- `A` paths are site-only files and need no row: the resume, presentations, stack, workflow, lchf, archive-book, and categories pages, the Jekyll `[year]` stubs, `sitemap.xml.ts`, `site.webmanifest`, `test-data.json`, and the components, scripts, and tests behind them.
 - Every `SITE-OVERRIDE` marker has a row below.
 
 ## Rollback

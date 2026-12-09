@@ -1,0 +1,68 @@
+---
+title: Workflow
+description: "This flowchart follows each kind of work on the site from what starts it to the deploy and shows who handles each step."
+---
+
+import WorkflowDiagram from "@/components/WorkflowDiagram.astro";
+
+To tie this site's documentation tightly to my design goals, I used Claude to review the code and create this page. That said, I have heavily reviewed and updated it to avoid the trap of vagueness, the hallmark of AI-generated text.
+
+I have a lot going on on my website. Since it's a playground as well as my Internet vocational portfolio, I need different ways to view how my contraption works. I wanted a visual diagram of how I manage it. Thinking visually gives me a different, clarifying perspective than text alone.
+
+I initiate all new content for this site and start most maintenance requests and feature updates. The rest comes from automation I set up, mostly as Renovate pull requests and as issues that scheduled workflows open. Since I built my customizations on Astro, I inherit its release schedule, along with those of the npm packages it depends on, and Renovate's pull requests keep the site current. GitHub adds a Dependabot alert whenever it matches a security advisory to a package the site uses. Whatever the reason, any change I start reaches production via one route: from a branch off `develop` through a promotion into `main`.
+
+## Who does what
+
+- **Me** (yellow, rounded): I draft the posts, sometimes verbally with Claude voice, other times with a keyboard, and I either put a Claude session to work on something I want done, such as a fix or a feature, or I make the decisions that arise from my interactions with a session so that the session can complete the work to my design goal. I also merge every pull request and close every issue, including the ones my automations open.
+- **Session** (blue, square): a Claude Code session edits the files in my local clone of the repository and builds the site. It then checks the links and runs the visual regression tests to see the result. It asks me before committing, pushing, or opening a pull request.
+- **Automation** (gray, slanted): GitHub Actions tests each pull request to `develop` and deploys the site whenever I update the `main` branch on origin. Its scheduled workflows look for broken links and a home page over 512 KB every night, and they open the monthly and quarterly reminder issues. Another workflow opens a pull request for each post I write in Notion. Renovate, a separate app, opens the dependency pull requests.
+
+## The whole flow
+
+<WorkflowDiagram />
+
+<details class="workflow-text">
+<summary>Text version</summary>
+
+**Blog posts.** I start a post in Notion, where I ask a session to set up the post's page and fill in its entry in the posts database. I brainstorm, outline, draft, and review it, and I decide when it moves from one phase to the next. As I write, I move the post's status from idea to drafting to ready to post. On the next push to `develop`, a workflow copies the post onto its own branch and opens the pull request, out of the [disclosure hook](#what-guards-public-text)'s reach. The post never passes through my local clone, so it starts at step 5 of Ship a change.
+
+The deploy that publishes a post also triggers a regeneration of the blog archive PDF. Once the post is live, I mark it posted and share teasers on Facebook, LinkedIn, and Substack.
+
+**Scheduled maintenance.** A workflow opens a maintenance issue on the first of every month and copies the monthly checklist into it from the Maintenance Guide. In January, April, July, and October, a second issue carries the quarterly list. When an item turns something up, I leave a comment with what I found, which gives the next issue a baseline, and I hand a session anything that needs changing. The issue stays open until I've worked through the whole list.
+
+**Nightly checks.** Every night, linkwatch builds the site from scratch and tries the links in it, including the external ones. Weightwatch loads the live home page instead and adds up the uncompressed size of everything it downloads, including the trackers, the way the 512KB Club measures a page. Either one opens an issue when it finds trouble, a dead link or a home page over 512 KB, and GitHub sends me a notice when a run fails outright. When an issue needs a fix, I ask a session for one. Other issues clear up on their own by the next run, and no workflow closes its own issue, so I close those too.
+
+**Security review.** Renovate opens a security pull request whenever it picks up an advisory, any day of the week. It opens nothing for a package the site pulls in only through another package. Dependabot still raises an alert for that one, and the fix usually comes with the weekly lock file update. When I don't want to wait, a session pins the version with the fix through an npm override. Before I merge any of these, a session inspects each new package version without running its code and rates it GO, REVIEW, or BLOCK. I promote a critical or high fix right away, and the rest ride along with my next promotion.
+
+**Dependency updates.** Every Monday morning, Renovate groups the week's minor and patch updates by ecosystem, opens each major update on its own, and holds back any release less than seven days old. Renovate handles Astro, the engine that compiles every page, the same way: Astro and its official packages share one pull request for their minor and patch releases, and each major release gets its own. That same morning, it opens another pull request to refresh the lock file. I have a session run `npm run audit:deps` on each one. The audit lists the packages that change, checks npm's signatures, and flags any release under seven days old or any package that publishes again after two silent years. Then it rates the update GO, REVIEW, or BLOCK. After I merge them into `develop`, they wait there for my next promotion.
+
+**Theme updates.** AstroPaper, the theme layer between Astro and my customizations, ships new releases, and GitHub notifies me of each one. When one lands, I ask a session to merge it on a branch of its own. UPSTREAM.md records where the site departs from the theme, and the session settles the conflicts with that record in hand. It brings me any AstroPaper change that would undo one of those departures, quoting AstroPaper's reason, and I decide which side wins. The session then diffs the site against AstroPaper to see how far the two have drifted, and it audits each page type with Lighthouse in light and dark mode. After that, the branch heads into Ship a change.
+
+**Fixes and features.** For a fix or a new feature, I open a Claude Code session and tell it what I want, often by pointing it at a GitHub issue or at the lines in question. The verb I use sets its limits: "review" gets me findings and nothing else, and "fix" lets it edit files. For bigger work, like this page, the session writes a plan first and edits nothing until I approve it. It then makes the change on a feature branch off `develop`, and the branch goes through every step of Ship a change.
+
+**Resume review.** Once a quarter, a workflow opens an issue to remind me that my resume needs a look. My employer publishes governance on what counts as sensitive, and I respect it. I draft the wording in systems outside this repository, so those details can't bleed into this repository or into the site's pages. When the wording is final, my review process in those systems brings it into my clone of this repository. Locally, a session prints the resume to PDF to confirm it still fits on one page with every bullet on a single line, and it searches the repository for each term on the private list that the [disclosure hook](#what-guards-public-text) reads. The revision then follows Ship a change to the deploy, which refreshes the PDF, Word, and text copies on the site's GitHub release. The disclosure hook never sees those files, so a session downloads them and searches them for the same terms before I close the issue.
+
+**Ship a change.** Steps 1 through 4 happen in my local clone, so a pull request that Renovate or the Notion workflow opens on GitHub starts at step 5.
+
+1. A session builds the site and tries the links in it. Then it screenshots a set of pages in Docker and compares each one with the baseline I last approved.
+2. When I say so, the session commits, and the [disclosure hook](#what-guards-public-text) reads the message before git even starts. Git's pre-commit hook then goes through the files in the commit. It stops the commit when one of them puts a file back in `public/assets/`, the image folder the site no longer uses, or when a post still links to an old image path. An oversized image, or a JPEG or PNG I haven't converted to WebP, gets only a warning.
+3. The session hands the diff to a separate Claude agent, which reviews it the way GitHub Copilot would review the pull request. After I've read its findings, I tell the session to push. Before git sends anything to GitHub, its pre-push hook builds the site in a Docker container and stops the push if the build fails; it skips the build when the only changes since its last passing build are to post text.
+4. After I approve, the session opens a pull request to `develop`, and the [disclosure hook](#what-guards-public-text) reads its title and body first.
+5. On the pull request, GitHub Actions runs the unit tests, verifies npm's signature on every package the site installs, and repeats the screenshot comparison from step 1. Branch protection on `develop` requires all three to pass.
+6. I merge the pull request into `develop`.
+7. When I've determined that `develop` is ready, I ask a session for the same review as step 3, this time of everything `develop` holds that `main` doesn't. After I've read its findings, I ask the session to open a promotion pull request from `develop` to `main`.
+8. I merge that one with a merge commit, so `main`'s history keeps every commit from `develop` and step 10 can fast-forward.
+9. The merge starts the deploy. GitHub Actions builds the site from `main` and regenerates any PDF whose source changed, then copies the result to S3 and tells CloudFront to refresh the home page. The other pages carry a five-minute cache, and readers see the new versions once it expires.
+10. A session fast-forwards `develop` to `main`'s new merge commit and deletes the feature branch I merged.
+
+</details>
+
+## Where the steps live
+
+[Creating posts](https://github.com/kyleskrinak/kyleskrinak.github.io/blob/main/docs/getting-started/creating-posts.md) has the steps for a new post. The monthly and quarterly checklists live in the [Maintenance Guide](https://github.com/kyleskrinak/kyleskrinak.github.io/blob/main/docs/operations/maintenance.md), along with what I do when a nightly check opens an issue. Renovate, Dependabot, and the package audit get their own page, [Supply-chain security](https://github.com/kyleskrinak/kyleskrinak.github.io/blob/main/docs/operations/supply-chain.md), and [Upstream: AstroPaper](https://github.com/kyleskrinak/kyleskrinak.github.io/blob/main/UPSTREAM.md) spells out how a session merges a new release. Fixes, features, and the steps of Ship a change are in [Git workflow](https://github.com/kyleskrinak/kyleskrinak.github.io/blob/main/docs/operations/gitflow.md), all but the disclosure hook, which the [next section](#what-guards-public-text) covers.
+
+## What guards public text
+
+The disclosure hook runs from my local Claude Code settings. Before a session runs a `gh` command or a `git commit`, the hook reads the command's text, along with any file the command passes as a message or body. That covers commit messages, pull request titles and bodies, issues, and comments. If the text holds a term from a private list, the hook stops the command. It has to stop the term before the command runs, because the repository is public, and git history keeps whatever a commit adds even after a later commit deletes it. The hook also stops any command that skips git's hooks, such as `git commit --no-verify`, so a session can't skip the image check or the Docker build in Ship a change.
+
+The hook reads commands, not the files a commit changes, so it never checks the text of a post or a page. It also never sees text I type on GitHub's website, or anything a GitHub workflow writes, such as the branch the Notion workflow pushes for each post.
