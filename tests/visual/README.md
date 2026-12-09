@@ -8,7 +8,7 @@ Playwright-based visual regression tests to catch unintended changes in layout, 
 ```bash
 npm run test:visual:baseline:docker
 ```
-This generates reference screenshots in `tests/visual/visual-regression.spec.ts-snapshots/` inside a Docker container matched to `pr-visual-check.yml`'s CI runner (Ubuntu, same Playwright version). **Use this command, not the bare `npm run test:visual:baseline`, whenever the result will be committed** — the site's Google Sans Code web font is the same file on every host, but macOS and Ubuntu rasterize its glyphs differently, so baselines generated on a host that doesn't match CI's Ubuntu runner (e.g., macOS) fail CI even with no real visual change. See [Baseline Management](#baseline-management) below.
+This generates reference screenshots in `tests/visual/visual-regression.spec.ts-snapshots/` inside a Docker container that matches `pr-visual-check.yml`'s CI runner (Ubuntu, same Playwright version). **Use this command, not the bare `npm run test:visual:baseline`, whenever you'll commit the result** — the site's Google Sans Code web font is the same file on every host, but macOS and Ubuntu rasterize its glyphs differently, so baselines from a host that doesn't match CI's Ubuntu runner (e.g., macOS) fail CI even with no real visual change. See [Baseline Management](#baseline-management) below.
 
 ### 2. Run Tests Against Local Dev
 ```bash
@@ -17,8 +17,8 @@ npm run test:visual:docker
 Compares current rendering against baselines inside a container that matches CI's Ubuntu
 runner. The bare `npm run test:visual` starts the preview server on port 4322 and renders
 with the host's fonts, so on macOS it reports diffs that aren't regressions. It also calls
-Playwright directly, so it does **not** carry the preview-server guard described in
-[Troubleshooting](#a-preview-server-is-live-on-port-n-which-blocks-this-run) — if a stray
+Playwright directly, so it does **not** carry the preview-server guard that
+[Troubleshooting](#a-preview-server-is-live-on-port-n-which-blocks-this-run) describes — if a stray
 `astro preview` is running, it reports a 180s `webServer` timeout instead of the real cause.
 
 ### 3. Verify Production After Launch
@@ -40,7 +40,7 @@ npm run test:visual:baseline:docker
 npm run test:visual:docker
 
 # Create/update baselines from local macOS rendering (fast iteration only — do not commit the result).
-# Guarded: refuses unless ALLOW_NATIVE_BASELINE=1, so host-rendered pixels cannot land in a commit by accident.
+# A guard refuses the run unless ALLOW_NATIVE_BASELINE=1, so host-rendered pixels cannot land in a commit by accident.
 ALLOW_NATIVE_BASELINE=1 npm run test:visual:baseline
 
 # Test against production (kyle.skrinak.com)
@@ -66,8 +66,10 @@ npm run test:visual:report
 - ✓ Individual blog posts (multiple examples)
 - ✓ Tag pages
 - ✓ About page
+- ✓ Workflow page, with its flowchart
 - ✓ Search page
 - ✓ Archives page
+- ✓ Resume page
 
 ### Viewports
 - ✓ Mobile Small (320x568 - iPhone SE)
@@ -77,7 +79,7 @@ npm run test:visual:report
 
 ### Features
 - ✓ Hero image rendering
-- ✓ OG images: the satori-rendered site card (`/og.png`) and two post cards (a wrapping title and a non-ASCII title), fetched through each page's `og:image` tag (desktop project only, since they don't vary by device)
+- ✓ OG images: the satori-rendered site card (`/og.png`) and two post cards (a wrapping title and a non-ASCII title), which the tests fetch through each page's `og:image` tag (desktop project only, since they don't vary by device)
 - ✓ Image optimization validation
 - ✓ Responsive design at all breakpoints
 - ✓ Layout consistency
@@ -127,7 +129,7 @@ npm run test:visual:report
 Each page screenshot differs from its baseline by at most 100 pixels (`PAGE_MAX_DIFF_PIXELS` in the spec). Playwright's default per-pixel threshold already ignores faint antialiasing differences.
 
 ### Failing Tests ✗
-Visual differences detected. Options:
+The test found visual differences. Options:
 1. If unintended: Debug and fix the regression
 2. If intentional: Update baselines with `npm run test:visual:baseline:docker` (use the Docker variant for anything you'll commit — see [Baseline Management](#baseline-management))
 
@@ -161,23 +163,23 @@ Opens Playwright Inspector for interactive debugging.
 ```bash
 npm run test:visual:baseline:docker
 ```
-Re-generates screenshots as new baselines (after code changes), rendered on Ubuntu to match CI.
+Re-generates screenshots as new baselines (after code changes), and renders them on Ubuntu to match CI.
 
 ## Environment-Specific Testing
 
 ### Important: Base Path Configuration
 
-This blog uses **consistent base path** across all environments set in `astro.config.ts`:
+`astro.config.ts` sets one **consistent base path** for all environments:
 - **Local/Production**: `base: "/"`
 
-This means local and production render identically when compared.
+This means local and production render identically.
 
 ### Baseline Management
 
-Baselines are committed to the repo. `snapshotPathTemplate` in `playwright.config.ts` omits the OS suffix but keeps `{-projectName}`, so each Playwright project (`visual-desktop`, `visual-mobile`) still resolves its own baseline file — only the platform-specific part is dropped, and that isn't the same as matching pixels. The site loads one web font, Google Sans Code (the Fonts API entry in `astro.config.ts`), so macOS and Ubuntu draw the same glyphs, but each OS rasterizes them differently. On 2026-11-03, native macOS and Docker renders of four `visual-desktop` pages (home, a post, a tag page, the resume) matched in height, while 5–10% of their pixels differed, far beyond the 100-pixel `PAGE_MAX_DIFF_PIXELS` limit. `pr-visual-check.yml` runs on `ubuntu-latest`, so baselines must be **generated on Ubuntu** (via the `docker`/`docker-baseline` modes below) to compare cleanly against CI — a bare macOS-generated baseline fails CI's pixel comparison even with zero real visual change. (That measurement covered Chromium only; generating the WebKit/`visual-mobile` baselines the same way keeps both projects consistent.)
+The repo tracks the baselines. `snapshotPathTemplate` in `playwright.config.ts` omits the OS suffix but keeps `{-projectName}`, so each Playwright project (`visual-desktop`, `visual-mobile`) still resolves its own baseline file — the template drops only the platform-specific part, and that isn't the same as matching pixels. The site loads one web font, Google Sans Code (the Fonts API entry in `astro.config.ts`), so macOS and Ubuntu draw the same glyphs, but each OS rasterizes them differently. On 2026-11-03, native macOS and Docker renders of four `visual-desktop` pages (home, a post, a tag page, and the resume) matched in height, while 5–10% of their pixels differed, far beyond the 100-pixel `PAGE_MAX_DIFF_PIXELS` limit. `pr-visual-check.yml` runs on `ubuntu-latest`, so baselines must come from **Ubuntu** (via the `docker`/`docker-baseline` modes below) to compare cleanly against CI — a baseline that macOS renders natively fails CI's pixel comparison even with zero real visual change. (That measurement covered Chromium only; generating the WebKit/`visual-mobile` baselines the same way keeps both projects consistent.)
 
 ```
-tests/visual/visual-regression.spec.ts-snapshots/  # Committed to repo
+tests/visual/visual-regression.spec.ts-snapshots/  # The repo tracks these
   ├── about-desktop-visual-desktop.png       # {arg}-{project}.png (no OS suffix)
   ├── blog-archive-desktop-visual-desktop.png
   ├── home-page-desktop-visual-desktop.png
@@ -186,8 +188,8 @@ tests/visual/visual-regression.spec.ts-snapshots/  # Committed to repo
 
 **Baseline Workflow:**
 - **`pr-visual-check.yml`** gates PRs to `develop` by comparing against committed baselines
-- **Updating baselines for commit**: run `npm run test:visual:baseline:docker` (runs the official `mcr.microsoft.com/playwright:v<version>-noble` image, version-matched to the installed `@playwright/test`, matching CI's Ubuntu font rendering), then commit the updated PNGs
-- **Quick local iteration** (not for commit): `ALLOW_NATIVE_BASELINE=1 npm run test:visual:baseline` regenerates from macOS rendering — fine for eyeballing a change locally, but don't commit the result or CI will fail on text-rendering differences. Without the env var the run refuses. The guard is not the npm script: `tests/global-snapshot-guard.ts` reads Playwright's own parsed mode as `globalSetup`, so `npm run test:visual -- --update-snapshots` and every spelling of `npx playwright test -u` are refused alike on a non-Linux host. Only the overwriting modes (`all`, `changed`) are refused by mode; `missing` is the default for ordinary runs and refusing it would block local testing. It can still create a baseline for a new or renamed test, so `tests/global-snapshot-teardown.ts` deletes any snapshot the run created and fails the run -- the emptied `-snapshots` directory goes too, while any directory still holding committed baselines is left alone. The one way to overwrite committed baselines from macOS is a deliberate `ALLOW_NATIVE_BASELINE=1`.
+- **Updating baselines for commit**: run `npm run test:visual:baseline:docker` (runs the official `mcr.microsoft.com/playwright:v<version>-noble` image, whose version matches the installed `@playwright/test`, matching CI's Ubuntu font rendering), then commit the updated PNGs
+- **Quick local iteration** (not for commit): `ALLOW_NATIVE_BASELINE=1 npm run test:visual:baseline` regenerates from macOS rendering — fine for eyeballing a change locally, but don't commit the result or CI will fail on text-rendering differences. Without the env var the run refuses. The guard is not the npm script: `tests/global-snapshot-guard.ts` reads Playwright's own parsed mode as `globalSetup`, so `npm run test:visual -- --update-snapshots` and every spelling of `npx playwright test -u` alike meet a refusal on a non-Linux host. The guard refuses only the overwriting modes (`all`, `changed`) by mode; `missing` is the default for ordinary runs and refusing it would block local testing. It can still create a baseline for a new or renamed test, so `tests/global-snapshot-teardown.ts` deletes any snapshot the run created and fails the run -- it removes the emptied `-snapshots` directory too, and leaves alone any directory that still holds committed baselines. The one way to overwrite committed baselines from macOS is a deliberate `ALLOW_NATIVE_BASELINE=1`.
 
 **Test commands:**
 
@@ -226,7 +228,7 @@ await page.evaluate(() => {
 ```
 
 ### Testing Different Languages
-If multi-language support is added:
+If the site adds multi-language support:
 ```typescript
 await page.goto('/?lang=es'); // Spanish
 await page.goto('/?lang=fr'); // French
@@ -255,12 +257,12 @@ timeout: 60000 // 60 seconds
 
 ### "A preview server is live on port N, which blocks this run"
 
-The visual suite serves the built site on **port 4322** (defined in `tests/test-utils.ts`,
-mirrored as a shell default in `scripts/visual-test.sh`) — deliberately not the dev
+The visual suite serves the built site on **port 4322** (`tests/test-utils.ts` defines it, and
+`scripts/visual-test.sh` mirrors it as a shell default) — not the dev
 server's 4321, so `astro dev` and a test run can coexist.
 
 Astro records a running preview in `.astro/preview.json` and refuses to start a second
-one, and that refusal is keyed on **the recorded process, not the port**: a preview on
+one, and Astro keys that refusal on **the recorded process, not the port**: a preview on
 *any* port blocks a run that needs 4322. Worse, it refuses by exiting 0 without binding
 anything, so without a guard Playwright sees a `webServer` command that succeeded and can
 only report the 180s timeout that follows. `scripts/visual-test.sh` therefore checks up
@@ -280,7 +282,7 @@ Fix it with:
 npx astro preview stop
 ```
 
-If the port is held by something that is not an Astro preview:
+If something other than an Astro preview holds the port:
 
 ```bash
 lsof -nP -iTCP:4322 -sTCP:LISTEN
@@ -290,13 +292,13 @@ A record whose port has no listener is stale — the script deletes it and conti
 whatever port it names. That covers the container-PID records older Docker runs left
 behind; current Docker runs mount their own `.astro`, so they no longer touch the host's.
 
-Previews started by the test suite exit with the run: both the script and
+Previews that the test suite starts exit with the run: both the script and
 `playwright.config.ts` set `ASTRO_PREVIEW_BACKGROUND=0`, which turns off Astro's agent
 detection (it otherwise detaches the preview inside an agent session, and the survivor
 blocks every later run). Any value works — only an *unset* variable detaches.
 
 ### Different rendering on Mac vs Linux
-`snapshotPathTemplate` removes the OS suffix, so committed baselines *resolve* on any platform — but macOS and Ubuntu rasterize text differently, far beyond the 100-pixel `PAGE_MAX_DIFF_PIXELS` limit; expect the pixel-diff failures described in [Baseline Management](#baseline-management). Regenerate baselines with `npm run test:visual:baseline:docker` rather than raising the tolerance — a looser tolerance would also mask real regressions.
+`snapshotPathTemplate` removes the OS suffix, so committed baselines *resolve* on any platform — but macOS and Ubuntu rasterize text differently, far beyond the 100-pixel `PAGE_MAX_DIFF_PIXELS` limit; expect the pixel-diff failures that [Baseline Management](#baseline-management) describes. Regenerate baselines with `npm run test:visual:baseline:docker` rather than raising the tolerance — a looser tolerance would also mask real regressions.
 
 ## File Structure
 
@@ -316,11 +318,11 @@ scripts/visual-test.sh (helper script)
 
 ## Tips for Success
 
-1. **Baselines committed to repo** — update with `npm run test:visual:baseline:docker` (matches CI's Ubuntu font rendering) and commit the PNGs; `pr-visual-check.yml` gates PRs to develop against them
+1. **The repo tracks the baselines** — update them with `npm run test:visual:baseline:docker` (matches CI's Ubuntu font rendering) and commit the PNGs; `pr-visual-check.yml` gates PRs to develop against them
 2. **Review diffs carefully** before accepting failures as baselines
 3. **Run before pushing** to catch regressions early
 4. **Test before launch** (local → production)
-5. **Keep tests updated** when intentionally changing design
+5. **Keep tests current** when intentionally changing design
 
 ## Resources
 
