@@ -1,8 +1,8 @@
 ---
 /**
- * Site-only nav items, inserted by Header.astro in place of upstream's single
- * About link: the About dropdown (Me, Blog Stack, Low-carb) and the
- * Presentations link. See UPSTREAM.md.
+ * Site-only nav items that Header.astro inserts in place of upstream's single
+ * About link: the About dropdown (Me, Blog Stack, Workflow, and Low-carb) and
+ * the Presentations link. See UPSTREAM.md.
  */
 import { getRelativeLocaleUrl } from "astro:i18n";
 import config from "@/config";
@@ -18,7 +18,7 @@ const href = (path: string) => getRelativeLocaleUrl(locale, path);
 ---
 
 {
-  /* Desktop: About <details> disclosure — works on hover, focus, tap (hidden on mobile) */
+  /* Desktop: the About <details> disclosure, which works on hover, focus, and tap; `hidden sm:flex` keeps it off mobile */
 }
 <li class="relative col-span-2 hidden sm:flex sm:items-center">
   <details id="about-menu" class="group/about">
@@ -27,7 +27,10 @@ const href = (path: string) => getRelativeLocaleUrl(locale, path);
         "inline-flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden",
         {
           "active-nav":
-            isActive("/about") || isActive("/stack") || isActive("/lchf"),
+            isActive("/about") ||
+            isActive("/stack") ||
+            isActive("/workflow") ||
+            isActive("/lchf"),
         },
       ]}
     >
@@ -64,6 +67,12 @@ const href = (path: string) => getRelativeLocaleUrl(locale, path);
         >
       </li>
       <li>
+        <a
+          href={href("workflow")}
+          class:list={{ "text-accent": isActive("/workflow") }}>Workflow</a
+        >
+      </li>
+      <li>
         <a href={href("lchf")} class:list={{ "text-accent": isActive("/lchf") }}
           >Low-carb</a
         >
@@ -71,7 +80,7 @@ const href = (path: string) => getRelativeLocaleUrl(locale, path);
     </ul>
   </details>
 </li>
-{/* Mobile: flat About sub-items (hidden on desktop) */}
+{/* Mobile: flat About sub-items; `sm:hidden` keeps them off desktop */}
 <li class="col-span-2 sm:hidden">
   <a href={href("about")} class:list={{ "active-nav": isActive("/about") }}>
     About Me
@@ -80,6 +89,14 @@ const href = (path: string) => getRelativeLocaleUrl(locale, path);
 <li class="col-span-2 sm:hidden">
   <a href={href("stack")} class:list={{ "active-nav": isActive("/stack") }}>
     Blog Stack
+  </a>
+</li>
+<li class="col-span-2 sm:hidden">
+  <a
+    href={href("workflow")}
+    class:list={{ "active-nav": isActive("/workflow") }}
+  >
+    Workflow
   </a>
 </li>
 <li class="col-span-2 sm:hidden">

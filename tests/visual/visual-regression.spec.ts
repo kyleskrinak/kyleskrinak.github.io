@@ -66,12 +66,12 @@ async function waitForCardImagesLoaded(page: Page, cardRow: Locator, timeoutMs =
  * Update baselines:
  *   npm run test:visual:baseline:docker
  *
- * On a non-Linux host, a run that would *overwrite* existing baselines (-u,
- * --update-snapshots=all/changed) is refused by tests/global-snapshot-guard.ts. The
- * default `missing` mode is allowed, since every ordinary run uses it -- but if it
- * creates a baseline, tests/global-snapshot-teardown.ts deletes that file and fails
- * the run. Either way no host-rendered pixels, which do not match CI's Ubuntu
- * rendering, survive to be committed.
+ * On a non-Linux host, tests/global-snapshot-guard.ts refuses a run that would
+ * *overwrite* existing baselines (-u, --update-snapshots=all/changed). The guard
+ * allows the default `missing` mode, since every ordinary run uses it -- but if
+ * that mode creates a baseline, tests/global-snapshot-teardown.ts deletes the file
+ * and fails the run. Either way, no host-rendered pixels, which do not match CI's
+ * Ubuntu rendering, survive into a commit.
  * ALLOW_NATIVE_BASELINE=1 overrides both for throwaway local runs.
  */
 
@@ -80,7 +80,7 @@ async function waitForCardImagesLoaded(page: Page, cardRow: Locator, timeoutMs =
 // page change unnoticed, enough to hide a whole footer row. It also froze stale
 // baselines, because the baseline update rewrites only snapshots that fail.
 // On 2026-10-31, Docker renders matched their baselines exactly over five passes,
-// and CI, which renders natively on ubuntu-latest, rendered with zero differences.
+// and CI, then rendering natively on ubuntu-latest, found zero differences.
 // The allowance is a margin, not cover for known noise.
 const PAGE_MAX_DIFF_PIXELS = 100;
 
@@ -197,6 +197,16 @@ test.describe('Visual Regression - Standalone Pages', () => {
     });
   });
 
+  test('workflow page should match baseline', async ({ page }) => {
+    await page.goto('/workflow/');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('figure.workflow-diagram svg')).toBeVisible();
+    await expect(page).toHaveScreenshot('workflow.png', {
+      fullPage: true,
+      maxDiffPixels: PAGE_MAX_DIFF_PIXELS,
+    });
+  });
+
   test('search page should match baseline', async ({ page }) => {
     await page.goto('/search/');
     await page.waitForLoadState('networkidle');
@@ -281,7 +291,7 @@ test.describe('Visual Regression - Card Layout', () => {
 // reference, so no page screenshot shows them. Each test reads the page's
 // og:image tag, which also checks that the page still points at the satori
 // route, then compares the fetched PNG with a baseline. The tag holds the
-// production URL, so only its path is fetched against the server under test.
+// production URL, so the test fetches only its path from the server under test.
 // Satori renders in Node with bundled fonts, so the image is the same under
 // every project; the desktop project alone keeps one baseline per image.
 // The limit is an absolute pixel count, not a ratio: 1% of a 1200x630 card is

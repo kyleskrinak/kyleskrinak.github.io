@@ -11,7 +11,7 @@ See [README.md - Project Structure](../../README.md#-project-structure) for the 
 ├── .github/
 │   ├── workflows/        # CI/CD workflows
 │   └── actions/          # Composite actions (setup-node-build)
-├── design/               # Graphic source files (not deployed)
+├── design/               # Graphic source files (the build leaves them out)
 ├── docs/                 # All documentation
 │   ├── getting-started/  # Setup and onboarding
 │   ├── operations/       # Deployment and maintenance
@@ -32,16 +32,16 @@ See [README.md - Project Structure](../../README.md#-project-structure) for the 
 │   ├── layouts/          # Page layouts
 │   ├── pages/            # Route definitions (Astro file-based routing)
 │   └── styles/           # Global styles
-├── public/               # Static assets (copied to dist/ verbatim)
+├── public/               # Static assets (the build copies them to dist/ verbatim)
 │   └── presentations/    # Standalone presentation HTML + assets
 ├── tests/                # Playwright test suites
 │   ├── visual/           # Visual regression tests
 │   ├── seo/              # SEO validation tests
 │   └── analytics/        # Analytics privacy tests
 ├── scripts/              # Build and utility scripts
-├── playwright-report/    # Playwright HTML reports (gitignored)
-├── test-results/         # Playwright test artifacts (gitignored)
-└── lighthouse-reports/   # Lighthouse audit reports (gitignored)
+├── playwright-report/    # Playwright HTML reports (git ignores them)
+├── test-results/         # Playwright test artifacts (git ignores them)
+└── lighthouse-reports/   # Lighthouse audit reports (git ignores them)
 ```
 
 ## Key Configuration Files
@@ -60,16 +60,16 @@ See [README.md - Project Structure](../../README.md#-project-structure) for the 
 **Content Collections**:
 - `src/content.config.ts` - Zod schemas for type-safe content (uses Astro's `image()` helper so frontmatter image paths resolve to `ImageMetadata`)
 - `src/content/posts/<slug>/index.{md,mdx}` - Blog posts as per-post directories with co-located images
-- `src/content/pages/` - Static pages, as a single file (`about.mdx`) or a directory with co-located images (`lchf/index.md`, `resume/index.md`). Each has a route file in `src/pages/` (`about.astro`, `lchf.astro`, `resume.astro`) that reads its entry
+- `src/content/pages/` - Static pages, as a single file (`about.mdx`, `workflow.mdx`) or a directory with co-located images (`lchf/index.md`, `resume/index.md`). Each has a route file in `src/pages/` (`about.astro`, `lchf.astro`, `resume.astro`, `workflow.astro`) that reads its entry
 
 **Dynamic Routes**:
 - `src/pages/posts/[...slug]/index.astro` - Individual blog posts
-- `src/pages/tags/[tag]/[...page].astro` - Tag archive pages, paginated
+- `src/pages/tags/[tag]/[...page].astro` - Paginated tag archive pages
 - `src/pages/categories/[category].astro` - Category archives
 
 **Testing**:
 - `tests/**/*.spec.ts` - Playwright test suites
-- `tests/visual/visual-regression.spec.ts-snapshots/` - Visual regression baselines (committed)
+- `tests/visual/visual-regression.spec.ts-snapshots/` - Visual regression baselines (git tracks them)
 
 ## See Also
 

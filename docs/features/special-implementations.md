@@ -132,7 +132,7 @@ Most projects use Percy.io, Chromatic, or other cloud services. This project mai
 
 It defines two collections:
 - `posts` - Blog posts, in `src/content/posts/`
-- `pages` - Static pages (about, lchf, resume), in `src/content/pages/`
+- `pages` - Static pages (about, lchf, resume, and workflow), in `src/content/pages/`
 
 Zod schemas enforce type safety on all content.
 
@@ -142,13 +142,13 @@ Zod schemas enforce type safety on all content.
 - `src/pages/posts/[...slug]/index.astro` - Individual post pages (uses PostLayout)
 - `src/pages/[year]/[month]/[day]/[...slug].astro` - Legacy redirect route (Jekyll URL compatibility)
 - `src/pages/categories/[category].astro` - Category archives
-- `src/pages/tags/[tag]/[...page].astro` - Tag archives, paginated
+- `src/pages/tags/[tag]/[...page].astro` - Paginated tag archives
 
 ✅ **Standard**: Yes - Astro file-based routing pattern
 
 ### Search with Pagefind
 
-✅ **Status**: Integrated and working
+✅ **Status**: In use
 ✅ **Standard**: Yes - a common search tool for static sites
 ✅ **Customization**: None (Pagefind's defaults)
 
@@ -240,7 +240,7 @@ PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=your_token_here    # Cloudflare Web Analytics
 ✅ **Process**: GitHub Actions → Build → S3 Sync → CloudFront Invalidation
 ✅ **Cache Strategy**:
   - `_astro/*` and `pagefind/*`: 1 year (immutable)
-  - Everything else, HTML included: 5 minutes
+  - Everything else, including HTML: 5 minutes
 
 ✅ **Standard**: Yes, a standard AWS deployment pattern
 
@@ -350,6 +350,6 @@ PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=your_token_here    # Cloudflare Web Analytics
 ⚠️ **Custom/Non-Standard Elements**:
 - Presentation handling (standalone HTML decks in `public/presentations/`)
 - Migration scripts (one-time use, now gone from the repo)
-- Custom markdown converter (`scripts/build-presentations.js`, run apart from the main build)
+- Custom markdown converter (`scripts/build-presentations.js`, which runs apart from the main build)
 
 **Recommendation**: For future projects, follow the **standard practices** this file lists. The **custom elements** belong to this blog's history; don't copy them into new projects.
