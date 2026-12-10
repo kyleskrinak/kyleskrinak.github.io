@@ -80,7 +80,7 @@ async function waitForCardImagesLoaded(page: Page, cardRow: Locator, timeoutMs =
 // page change unnoticed, enough to hide a whole footer row. It also froze stale
 // baselines, because the baseline update rewrites only snapshots that fail.
 // On 2026-10-31, Docker renders matched their baselines exactly over five passes,
-// and CI, which renders natively on ubuntu-latest, rendered with zero differences.
+// and CI, then rendering natively on ubuntu-latest, found zero differences.
 // The allowance is a margin, not cover for known noise.
 const PAGE_MAX_DIFF_PIXELS = 100;
 

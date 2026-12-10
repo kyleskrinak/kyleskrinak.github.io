@@ -40,8 +40,10 @@ jobs:
           BUILD_ENV: production
           SITE_URL: https://kyle.skrinak.com/
 
+      # Only the SEO step runs a browser on the runner. The visual step brings its own
+      # browsers in the Playwright Docker image.
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: npx playwright install --with-deps chromium
 
       - name: Start preview server
         run: |
@@ -51,7 +53,7 @@ jobs:
       - name: Wait for preview server
         run: |
           timeout 30 sh -c 'until curl --silent --fail --show-error http://localhost:4321 > /dev/null; do
-            if [ -f preview-server.pid ] && ! kill -0 $(cat preview-server.pid) 2>/dev/null; then
+            if [ -f preview-server.pid ] && ! kill -0 "$(cat preview-server.pid)" 2>/dev/null; then
               echo "Preview server died during startup"
               cat preview-server.log
               exit 1
@@ -63,15 +65,10 @@ jobs:
             exit 1
           }
 
-      - name: Run visual regression tests
-        run: npm run test:visual
-        env:
-          PLAYWRIGHT_TEST_BASE_URL: http://localhost:4321
-
       # The seo project asserts machine-readable markup contracts (robots directives,
       # canonical URLs, the representative h-card) that pixel baselines cannot see: a
-      # dropped p-name or a wrong u-url is invisible to a screenshot diff. It ran only
-      # as a local script before, so those assertions gated nothing.
+      # screenshot diff can't see a missing p-name or a wrong u-url. It ran only as a
+      # local script before, so those assertions gated nothing.
       - name: Run SEO and markup contract tests
         run: npm run test:seo
         env:
@@ -81,9 +78,17 @@ jobs:
         if: always()
         run: |
           if [ -f preview-server.pid ]; then
-            kill $(cat preview-server.pid) 2>/dev/null || true
+            kill "$(cat preview-server.pid)" 2>/dev/null || true
             rm preview-server.pid
           fi
+
+      # The same command and image that render the baselines. The runner's own fonts
+      # differ from the image's, and WebKit draws a glyph the web font lacks, such as
+      # the <summary> marker, from whatever font the machine has. The container builds
+      # the site and serves it on its own network. Its build rewrites dist/ through the
+      # bind mount, so this step runs after the SEO step, which reads dist/.
+      - name: Run visual regression tests
+        run: npm run test:visual:docker
 
       - name: Upload visual diff images
         if: failure()

@@ -8,14 +8,14 @@ Playwright-based visual regression tests to catch unintended changes in layout, 
 ```bash
 npm run test:visual:baseline:docker
 ```
-This generates reference screenshots in `tests/visual/visual-regression.spec.ts-snapshots/` inside a Docker container that matches `pr-visual-check.yml`'s CI runner (Ubuntu, same Playwright version). **Use this command, not the bare `npm run test:visual:baseline`, whenever you'll commit the result** — the site's Google Sans Code web font is the same file on every host, but macOS and Ubuntu rasterize its glyphs differently, so baselines from a host that doesn't match CI's Ubuntu runner (e.g., macOS) fail CI even with no real visual change. See [Baseline Management](#baseline-management) below.
+This generates reference screenshots in `tests/visual/visual-regression.spec.ts-snapshots/` inside the Playwright Docker image that `pr-visual-check.yml` also runs (Ubuntu, same Playwright version). **Use this command, not the bare `npm run test:visual:baseline`, whenever you'll commit the result** — the site's Google Sans Code web font is the same file on every host, but macOS and Ubuntu rasterize its glyphs differently, so baselines from a host outside that image (e.g., macOS) fail CI even with no real visual change. See [Baseline Management](#baseline-management) below.
 
 ### 2. Run Tests Against Local Dev
 ```bash
 npm run test:visual:docker
 ```
-Compares current rendering against baselines inside a container that matches CI's Ubuntu
-runner. The bare `npm run test:visual` starts the preview server on port 4322 and renders
+Compares current rendering against baselines inside the same container that CI's visual
+step runs. The bare `npm run test:visual` starts the preview server on port 4322 and renders
 with the host's fonts, so on macOS it reports diffs that aren't regressions. It also calls
 Playwright directly, so it does **not** carry the preview-server guard that
 [Troubleshooting](#a-preview-server-is-live-on-port-n-which-blocks-this-run) describes — if a stray
@@ -176,7 +176,7 @@ This means local and production render identically.
 
 ### Baseline Management
 
-The repo tracks the baselines. `snapshotPathTemplate` in `playwright.config.ts` omits the OS suffix but keeps `{-projectName}`, so each Playwright project (`visual-desktop`, `visual-mobile`) still resolves its own baseline file — the template drops only the platform-specific part, and that isn't the same as matching pixels. The site loads one web font, Google Sans Code (the Fonts API entry in `astro.config.ts`), so macOS and Ubuntu draw the same glyphs, but each OS rasterizes them differently. On 2026-11-03, native macOS and Docker renders of four `visual-desktop` pages (home, a post, a tag page, and the resume) matched in height, while 5–10% of their pixels differed, far beyond the 100-pixel `PAGE_MAX_DIFF_PIXELS` limit. `pr-visual-check.yml` runs on `ubuntu-latest`, so baselines must come from **Ubuntu** (via the `docker`/`docker-baseline` modes below) to compare cleanly against CI — a baseline that macOS renders natively fails CI's pixel comparison even with zero real visual change. (That measurement covered Chromium only; generating the WebKit/`visual-mobile` baselines the same way keeps both projects consistent.)
+The repo tracks the baselines. `snapshotPathTemplate` in `playwright.config.ts` omits the OS suffix but keeps `{-projectName}`, so each Playwright project (`visual-desktop`, `visual-mobile`) still resolves its own baseline file — the template drops only the platform-specific part, and that isn't the same as matching pixels. The site loads one web font, Google Sans Code (the Fonts API entry in `astro.config.ts`), so macOS and Ubuntu draw the same glyphs, but each OS rasterizes them differently. On 2026-11-03, native macOS and Docker renders of four `visual-desktop` pages (home, a post, a tag page, and the resume) matched in height, while 5–10% of their pixels differed, far beyond the 100-pixel `PAGE_MAX_DIFF_PIXELS` limit. `pr-visual-check.yml` runs its visual step through the `docker` mode below, so baselines must come from the same image (via the `docker-baseline` mode) to compare cleanly against CI — a baseline that macOS renders natively fails CI's pixel comparison even with zero real visual change. (The 2026-11-03 measurement covered Chromium only; generating the WebKit/`visual-mobile` baselines the same way keeps both projects consistent.) The runner's own Ubuntu doesn't match the image either: on 2026-12-09, WebKit on the `ubuntu-latest` runner drew the workflow page's `<summary>` marker, a glyph the web font lacks, from a different fallback font and missed the baseline by 1,316 pixels.
 
 ```
 tests/visual/visual-regression.spec.ts-snapshots/  # The repo tracks these
@@ -236,7 +236,7 @@ await page.goto('/?lang=fr'); // French
 
 ## CI/CD Integration
 
-Visual regression runs automatically via `.github/workflows/pr-visual-check.yml` on every PR targeting `develop`. The workflow builds the site with production settings, installs Chromium and WebKit, runs `npm run test:visual` against committed baselines, and uploads diff artifacts on failure.
+Visual regression runs automatically via `.github/workflows/pr-visual-check.yml` on every PR targeting `develop`. The workflow builds the site with production settings, runs the SEO tests in Chromium on the runner, runs `npm run test:visual:docker` against committed baselines, and uploads diff artifacts on failure. The docker mode builds the site again inside the Playwright image that renders the baselines.
 
 ## Troubleshooting
 
