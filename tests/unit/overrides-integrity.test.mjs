@@ -20,14 +20,14 @@ import { dirname, join } from 'node:path';
  *     downgrade of a package the advisory never covered -- and `npm ls` reported
  *     ELSPROBLEMS. The nested markdownlint-cli2 exception exists solely to undo
  *     that. Renovate PR #372 later rewrote the exception back to the top-level
- *     value, recreating the exact breakage the carve-out was written to prevent.
+ *     value, recreating the exact breakage the carve-out existed to prevent.
  *
  *   - a5e5a21 walked the fast-uri pin across a major boundary with no human review.
  *     PR #425 moved it back to 3.x, inside ajv's ^3.0.1.
  *
  *   - Astro 7.4 moved to devalue ^6.0.2 while the tree-wide pin held 5.9.4. npm
  *     reports a forced copy as "overridden", never "invalid", so the build stayed
- *     green while Astro's `uneval` replacers -- written for v6's `js` tag -- received
+ *     green while Astro's `uneval` replacers -- which Astro wrote for v6's `js` tag -- received
  *     v5's nested `uneval` and serialized a `URL` as `["new URL(",")"]`.
  *
  * package.json cannot carry comments, which is what made the carve-out easy to
@@ -43,13 +43,13 @@ const lock = readJson('package-lock.json');
 
 /**
  * Oldest version that resolves each advisory, from the commit that introduced the
- * pin. Overrides may be bumped upward freely; dropping below a floor silently
- * reopens the advisory and must fail.
+ * pin. Renovate or a person may bump an override upward freely; a pin below its
+ * floor silently reopens the advisory, and this suite must fail it.
  *
  * c1adf43 -- "pin advisory-affected transitive deps via overrides":
  *   devalue (DoS), fast-uri (path traversal / host confusion),
  *   fast-xml-builder (XML injection), fast-xml-parser, flatted,
- *   brace-expansion, postcss (XSS).
+ *   brace-expansion, and postcss (XSS).
  * 7568222 -- js-yaml, GHSA-5p4m-2wfm-xmqj.
  *
  * PR #425 dropped devalue's floor (5.8.1) along with its pin: Astro 7.4, its only
@@ -63,11 +63,14 @@ const lock = readJson('package-lock.json');
  * fflate (GHSA-px8p-9vwx-vf98) and postcss-selector-parser (GHSA-rj75-hqrm-r3gf)
  * have nested overrides only: satori and @tailwindcss/typography each pin a
  * vulnerable copy exactly, and every other dependent already resolves a patched one.
+ * 4d90918 moved the fast-xml-parser pin to 5.12.0 and left its floor at 5.7.0, which
+ * admitted three later advisories. Its floor now sits at 5.12.1, the oldest release
+ * that fixes GHSA-8r6m-32jq-jx6q, GHSA-474x-hrwr-fgx4, and GHSA-7cfw-w2rf-f3jc.
  */
 const ADVISORY_FLOORS = {
 	'fast-uri': '3.1.9',
 	'fast-xml-builder': '1.1.7',
-	'fast-xml-parser': '5.7.0',
+	'fast-xml-parser': '5.12.1',
 	fflate: '0.7.5',
 	flatted: '3.4.2',
 	'brace-expansion': '5.0.6',
@@ -77,9 +80,9 @@ const ADVISORY_FLOORS = {
 };
 
 /**
- * Overrides are written as exact pins, so an exact-version comparison is enough.
- * Anything else throws rather than being coerced -- a pin this cannot parse is a
- * pin this cannot vouch for.
+ * package.json writes each override as an exact pin, so an exact-version comparison
+ * is enough. This throws on anything else instead of coercing it -- a pin this
+ * cannot parse is a pin this cannot vouch for.
  */
 const parseExact = (version, label) => {
 	const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
@@ -127,9 +130,10 @@ const satisfies = (version, range, label) =>
 
 /**
  * Overrides that deliberately force a version outside a dependent's declared range,
- * keyed `"<dependent> > <dependency>"`. Each records the declared `range` and the
- * forced `version` its reason reviewed; a different range or version under the
- * same key fails until someone reviews that mismatch. Anything not listed here fails.
+ * each under the key `"<dependent> > <dependency>"`. Each entry records the `range`
+ * the dependent declares and the `version` the override forces, as its reason
+ * reviewed them; a different range or version under the same key fails until
+ * someone reviews that mismatch. An out-of-range override that this object lacks fails.
  */
 const OUT_OF_RANGE_EXCEPTIONS = {
 	'satori > fflate': {
@@ -151,7 +155,7 @@ const OUT_OF_RANGE_EXCEPTIONS = {
 };
 
 /**
- * Derived at module load, so they must not throw on malformed input: a bare
+ * These run at module load, so they must not throw on malformed input: a bare
  * `Object.entries(undefined)` here would crash the file before any test ran,
  * replacing the deliberate assertion below with an opaque loader error. The raw
  * values stay available so the first test can still report what was actually wrong.
@@ -188,7 +192,7 @@ const resolveFrom = (fromPath, name) => {
 /**
  * Every place a package declares a range for an overridden dependency that the
  * resolved copy does not satisfy, as `{ key, path, range, resolvedPath, version }`.
- * Only the root project's devDependencies are installed, so only its are checked.
+ * npm installs only the root project's devDependencies, so this checks only the root's.
  */
 const findOutOfRange = () => {
 	const pinnedNames = new Set([
@@ -204,7 +208,7 @@ const findOutOfRange = () => {
 			for (const [name, range] of Object.entries(entry?.[field] ?? {})) {
 				if (!pinnedNames.has(name)) continue;
 				const resolvedPath = resolveFrom(path, name);
-				if (!resolvedPath) continue; // an optional or peer dependency left uninstalled
+				if (!resolvedPath) continue; // npm skipped this optional or peer dependency
 				const { version } = lockPackages[resolvedPath];
 				if (satisfies(version, range, `${path || '(root)'} > ${name}`)) continue;
 				found.push({
@@ -256,7 +260,7 @@ const findPinnedDependencies = () => {
 		for (const field of fields) {
 			for (const name of Object.keys(lockPackages[path]?.[field] ?? {})) {
 				const resolvedPath = resolveFrom(path, name);
-				if (!resolvedPath) continue; // an optional or peer dependency left uninstalled
+				if (!resolvedPath) continue; // npm skipped this optional or peer dependency
 				if (pinnedNames.has(name)) {
 					found.push({
 						from: path || '(root)',
@@ -328,8 +332,8 @@ test('every override sits at or above its advisory floor', () => {
 });
 
 test('every known advisory floor still has a matching override', () => {
-	// Guards the other direction: a pin silently deleted would otherwise leave this
-	// suite green while the advisory went unpinned.
+	// Guards the other direction: a pin that someone deletes silently would otherwise
+	// leave this suite green while the advisory went unpinned.
 	const pinned = new Set([
 		...topLevel.map(([name]) => name),
 		...nested.flatMap(([, block]) => Object.keys(block)),
@@ -338,7 +342,7 @@ test('every known advisory floor still has a matching override', () => {
 		assert.ok(
 			pinned.has(name),
 			`"${name}" has a recorded advisory floor but no override pin. ` +
-				'If the pin was intentionally dropped, remove it from ADVISORY_FLOORS with a note.',
+				'If you dropped the pin on purpose, remove it from ADVISORY_FLOORS with a note.',
 		);
 	}
 });
@@ -353,8 +357,8 @@ test('no nested carve-out has collapsed into its tree-wide pin', () => {
 				treeWide,
 				`nested override "${parent}" > "${name}" (${version}) equals the tree-wide ` +
 					`pin for "${name}". A carve-out that matches the value it exempts from is ` +
-					'the collapse signature seen in PR #372 -- either it was rewritten by ' +
-					'mistake, or it is now redundant and should be deleted deliberately.',
+					'the collapse signature PR #372 showed -- either someone rewrote it by ' +
+					'mistake, or it is now redundant and someone should delete it deliberately.',
 			);
 		}
 	}
@@ -445,8 +449,8 @@ test('no override forces a version outside a range its dependent declares', () =
 });
 
 test('every out-of-range exception is still exercised', () => {
-	// Guards the other direction: an exception left behind after its dependent moved
-	// into range would pre-approve that exact mismatch if it ever came back unreviewed.
+	// Guards the other direction: an exception that outlives its dependent's move into
+	// range would pre-approve that exact mismatch if it ever came back unreviewed.
 	const found = findOutOfRange();
 	for (const [key, { range, version }] of Object.entries(OUT_OF_RANGE_EXCEPTIONS)) {
 		assert.ok(
