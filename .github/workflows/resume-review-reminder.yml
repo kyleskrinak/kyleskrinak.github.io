@@ -2,10 +2,13 @@ name: Quarterly resume review reminder
 
 on:
   schedule:
-    # Fires on days 1–7 of January, April, July, and October at 09:00 UTC
+    # Fires at 06:41 UTC on days 1–7 of January, April, July, and October
     # (up to 7 runs per quarter-start month). GitHub cron cannot express
-    # "first Monday" natively — the workflow skips non-Mondays internally.
-    - cron: "0 9 1-7 1,4,7,10 *"
+    # "first Monday" natively, so the workflow skips non-Mondays internally.
+    # GitHub can delay or drop a scheduled run under high load, which its
+    # docs say includes the top of every hour. An odd minute in an early
+    # UTC hour avoids that peak.
+    - cron: "41 6 1-7 1,4,7,10 *"
   workflow_dispatch:
 
 permissions:
@@ -14,6 +17,10 @@ permissions:
 concurrency:
   group: resume-review-reminder
   cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   open-issue:
@@ -54,6 +61,7 @@ jobs:
         id: duplicate
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           ISSUE_TITLE: ${{ steps.meta.outputs.title }}
         run: |
           COUNT=$(gh issue list \
@@ -73,20 +81,18 @@ jobs:
         if: steps.meta.outputs.skip != 'true' && steps.duplicate.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          gh label create "resume" \
-            --color "0075ca" \
-            --description "Resume-related tasks" \
-            || true
-          gh label create "recurring" \
-            --color "e4e669" \
-            --description "Scheduled recurring tasks" \
-            || true
+          # --force updates a label that already exists, so the step fails
+          # only on a real error.
+          gh label create "resume" --color "0075ca" --description "Resume-related tasks" --force
+          gh label create "recurring" --color "e4e669" --description "Scheduled recurring tasks" --force
 
       - name: Open issue
         if: steps.meta.outputs.skip != 'true' && steps.duplicate.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           ISSUE_TITLE: ${{ steps.meta.outputs.title }}
           ISSUE_YEAR: ${{ steps.meta.outputs.year }}
           ISSUE_QUARTER: ${{ steps.meta.outputs.quarter }}
