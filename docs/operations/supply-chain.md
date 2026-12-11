@@ -57,29 +57,29 @@ Run before merging a Renovate PR or installing a new dependency, to inspect the 
 
 ```sh
 npm run audit:deps                             # audit uncommitted package.json / lockfile changes
-npm run audit:deps -- --base develop           # audit a committed branch (e.g. checked-out Renovate PR)
+npm run audit:deps -- --base develop           # audit a branch's commits (e.g. a Renovate PR you checked out)
 npm run audit:deps -- --base HEAD~1            # audit the last commit against its parent
 npm run audit:deps -- --package dayjs@1.11.21  # audit a hypothetical bump
 npm run audit:deps -- --help                   # full usage
 ```
 
-For Renovate PRs, check out the PR branch and run `--base develop` (or whichever branch the PR targets). The `--base` flag diffs `<ref>:package-lock.json` against the working-tree lockfile, so it captures all committed changes on the branch even when the working tree is clean.
+For Renovate PRs, check out the PR branch and run `--base develop` (or whichever branch the PR targets). The `--base` flag diffs `<ref>:package-lock.json` against the working-tree lockfile, so it captures every commit on the branch even when the working tree is clean.
 
 What it does (`scripts/audit-deps.mjs`):
 
-- **Lockfile diff** — default mode diffs `HEAD` vs the working tree; `--base <ref>` diffs `<ref>` vs the working tree; `--package <spec>` snapshots both files, runs `npm install <spec> --package-lock-only --ignore-scripts`, then restores them. All three paths surface added, removed, and changed packages.
-- **Publish-age check** — flags any new or changed package that its publisher released in the last 7 days.
-- **Dormant-revival detection** — flags a package that published nothing for >2 years and then shipped a new version. This runs for **both** version bumps and **newly added** packages (for a new package, the script derives the predecessor version from the npm registry time map).
+- **Lockfile diff** — default mode diffs `HEAD` vs the working tree; `--base <ref>` diffs `<ref>` vs the working tree; `--package <spec>` snapshots both files, runs `npm install <spec> --package-lock-only --ignore-scripts`, then restores them. All three paths list the packages that the change adds, removes, or bumps.
+- **Publish-age check** — flags any package in the diff whose new version its publisher released in the last 7 days.
+- **Dormant-revival detection** — flags a package that published nothing for >2 years and then shipped a new version. This runs for **both** version bumps and **new** packages (for a new package, the script derives the predecessor version from the npm registry time map).
 - **Signature verification** — runs `npm audit signatures`.
 - Emits a **GO / REVIEW / BLOCK** recommendation (exit 0 / 0 / 1). Pass `--strict` to escalate metadata unavailability and missing timestamps from REVIEW to BLOCK; use it in CI.
 
-> Caveat: `npm audit signatures` exits 0 for packages with **no** signature — it only fails on a *tampered* signed package. It doesn't flag unsigned legacy packages. The lockfile-diff scrutiny above is the complementary layer.
+> Caveat: `npm audit signatures` exits 0 for packages with **no** signature — it fails only when someone has *tampered* with a signed package. It doesn't flag unsigned legacy packages. The lockfile-diff scrutiny above is the complementary layer.
 
 ## CI gates
 
 Both run on pull requests into `develop`, on pushes to `develop`, and on `workflow_dispatch`. Admins can push to `develop` directly; the push trigger then checks the commit after it lands, so a failure flags it but doesn't block it. `main` runs neither: it takes only promotion merges, which carry the tree `develop` already checked.
 
-- **`supply-chain-audit.yml`** — `npm ci --ignore-scripts` then `npm audit signatures`. Runs on PRs to `develop` and on all pushes to `develop`. The job retries transient registry errors (3 attempts with backoff); tamper indicators and unrecognized errors fail closed immediately. On sustained failure (a registry outage or repeated attempt timeouts), the job skips the signature step with a warning, because an outage alone isn't a supply-chain signal.
+- **`supply-chain-audit.yml`** — `npm ci --ignore-scripts` then `npm audit signatures`. Runs on PRs to `develop` and on all pushes to `develop`. The job retries transient registry errors (3 attempts with backoff); tamper indicators and errors the job doesn't recognize fail closed immediately. On sustained failure (a registry outage or repeated attempt timeouts), the job skips the signature step with a warning, because an outage alone isn't a supply-chain signal.
 - **`unit-tests.yml`** — `npm ci --ignore-scripts`, then `npm run lint:md`, `npm run lint`, `npm run format:check`, `npm run test:unit` (every suite in `tests/unit/`, the `audit-deps.mjs` helper's among them), and `npm run build:ci`. Runs on PRs to `develop` and on all pushes to `develop`; `pr-visual-check.yml` builds the same PRs.
 
 ## Manual pins (outside Renovate)
@@ -90,8 +90,7 @@ Both run on pull requests into `develop`, on pushes to `develop`, and on `workfl
 |---|---|---|
 | `actions/checkout` | `34e114876b0b11c390a56381ad16ebd13914f8d5` (v4.3.1) | every workflow with a checkout step |
 | `actions/setup-node` | `49933ea5288caeca8642d1e84afbd3f7d6820020` (v4.4.0) | `.github/actions/setup-node-build/action.yml` |
-| `actions/github-script` | `f28e40c7f34bde8b3046d885e986cb6290c5673b` (v7.1.0) | `linkwatch.yml`, `notion-migrate.yml`, `weightwatch.yml` |
-| `peter-evans/create-pull-request` | `84ae59a2cdc2258d6fa0732dd66352dddae2a412` (v7.0.9) | `notion-migrate.yml` |
+| `actions/github-script` | `f28e40c7f34bde8b3046d885e986cb6290c5673b` (v7.1.0) | `linkwatch.yml` and `weightwatch.yml` |
 | `actions/upload-artifact` | `ea165f8d65b6e75b540449e92b4886f43607fa02` (v4.6.2) | `pr-visual-check.yml` |
 | `aws-actions/configure-aws-credentials` | `7474bc4690e29a8392af63c5b98e7449536d5c3a` (v4.3.1) | `production-deploy.yml` |
 | `actions/upload-pages-artifact` | `fc324d3547104276b827a68afc52ff2a11cc49c9` (v5.0.0) | `pages-stub.yml` |
@@ -99,6 +98,6 @@ Both run on pull requests into `develop`, on pushes to `develop`, and on `workfl
 | `node:24-alpine` base image | `sha256:d1b3b4da11eefd5941e7f0b9cf17783fc99d9c6fc34884a665f40a06dbdfc94f` | `Dockerfile` |
 | npm transitive overrides | various | `package.json` → [Dependency Pins](./dependency-pins.md) |
 
-**Why a SHA, not a tag:** a moved tag (e.g. `@v4`) can silently point at new code. A SHA pin can't change, so the action or image that runs is exactly the one someone reviewed.
+**Why a SHA, not a tag:** a maintainer can move a tag (e.g. `@v4`) to new code without notice. A SHA pin can't change, so the action or image that runs is exactly the one someone reviewed.
 
 **Bumping a SHA pin:** resolve the new tag to its commit SHA (e.g. `git ls-remote https://github.com/actions/checkout v4`), update the pin, keep the version comment beside the pin in sync, and confirm CI passes. The same approach applies to `actions/setup-node`, whose pin sits in `.github/actions/setup-node-build/action.yml`. For the Docker base image, pull the tag and record its `sha256` digest.

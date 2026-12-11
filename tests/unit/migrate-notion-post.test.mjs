@@ -14,7 +14,7 @@ import {
   safeHttpUrl,
   escapeMarkdownText,
   slugifyStr,
-  parseArgs,
+  isYes,
   fetchContentAndImages,
 } from '../../scripts/migrate-notion-post.mjs';
 
@@ -54,7 +54,7 @@ describe('richTextToMarkdown', () => {
       '\\*not bold\\* and \\_not italic\\_');
   });
 
-  it('escapes angle brackets so literal text is not parsed as raw HTML', () => {
+  it('escapes angle brackets so a Markdown parser does not read literal text as raw HTML', () => {
     const out = richTextToMarkdown([rt('<b>hi</b>')]);
     // No bare `<` or `>` survives unescaped (the escape set covers the
     // characters that open/close a tag, not every character a tag can
@@ -230,10 +230,10 @@ describe('inlineCodeSpan', () => {
   });
 
   it('pads with a space when the content starts or ends with whitespace', () => {
-    // Padding is added on top of the content's own whitespace, not merged
-    // with it — a CommonMark parser strips exactly one padding space from
-    // each side, leaving the original content (including its own space)
-    // intact.
+    // The function adds its padding beside the content's own whitespace
+    // and never merges the two. A CommonMark parser strips exactly one
+    // padding space from each side, which leaves the original content
+    // and its own space intact.
     assert.equal(inlineCodeSpan(' x'), '`  x `');
     assert.equal(inlineCodeSpan('x '), '` x  `');
   });
@@ -265,17 +265,17 @@ describe('slugifyStr', () => {
   });
 });
 
-describe('parseArgs', () => {
-  it('recognizes --dry-run', () => {
-    assert.deepEqual(parseArgs(['--dry-run']), { dryRun: true });
+describe('isYes', () => {
+  it('accepts y and yes in any case, with surrounding whitespace', () => {
+    for (const answer of ['y', 'Y', 'yes', 'YES', 'Yes', '  yes  ', 'y\n']) {
+      assert.equal(isYes(answer), true, `expected ${JSON.stringify(answer)} to confirm`);
+    }
   });
 
-  it('defaults dryRun to false with no flags', () => {
-    assert.deepEqual(parseArgs([]), { dryRun: false });
-  });
-
-  it('throws on an unknown flag', () => {
-    assert.throws(() => parseArgs(['--bogus']), /Unknown flag/);
+  it('declines every other answer, an empty one included', () => {
+    for (const answer of ['', '   ', 'n', 'no', 'N', 'ye', 'yess', 'yep', 'y y', undefined, null]) {
+      assert.equal(isYes(answer), false, `expected ${JSON.stringify(answer)} to decline`);
+    }
   });
 });
 

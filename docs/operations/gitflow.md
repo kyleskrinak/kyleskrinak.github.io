@@ -14,7 +14,7 @@ This document defines the branching strategy and PR workflow for the kyleskrinak
 2. **No direct pushes to `develop`**: The post-promotion sync is the only direct push. It fast-forwards `develop` to `main`'s promotion merge, which adds no code.
 3. **`main` is production**: Requires a PR; promotion PRs come from `develop`. The PR runs no checks, because each PR into `develop` already ran them on the same code.
 4. **Flow is linear**: feature branch → `develop` → `main`.
-5. **Never commit directly to `main`**: Every change reaches `main` through a PR to `develop` and then a promotion PR, production fixes included.
+5. **Never commit directly to `main`**: Every change, even a production fix, reaches `main` through a PR to `develop` and then a promotion PR.
 
 ## Before You Begin
 
@@ -95,7 +95,7 @@ The gates in step 3 come from [CLAUDE.md's Verification Protocol](../../CLAUDE.m
 - ❌ Merging to `main` without a PR
 - ❌ Merging a PR into `develop` before its checks pass
 
-**Why**: Each PR into `develop` runs the checks, so a promotion PR carries only checked code to `main`, and `main` needs no checks of its own.
+**Why**: Each PR into `develop` runs the checks, so a promotion PR carries to `main` only code that passed them, and `main` needs no checks of its own.
 
 ## Open the Promotion PR
 
@@ -139,13 +139,13 @@ git branch -d feature/your-feature-name
 git push origin --delete feature/your-feature-name
 ```
 
-`-d` checks the branch against its upstream, not against `develop`, so it deletes any branch you pushed, merged or not; the `gh pr view` check is the test that counts. Deleting the branch leaves its commits in place: the merge commit that took the PR keeps them.
+`-d` checks the branch against its upstream, not against `develop`, so it deletes any branch you pushed, whether its PR merged or not; the `gh pr view` check is the test that counts. Deleting the branch leaves its commits in place: the merge commit that took the PR keeps them.
 
 Never delete `develop` or `main`; branch protection blocks it on origin.
 
 ## Environment Variables
 
-[`config/registry.mjs`](../../config/registry.mjs) defines every build variable, and the generated [Environment Configuration](./environment-configuration.md) shows where each one applies. A local build needs no `.env`: both values in `.env.example` are optional and blank.
+[`config/registry.mjs`](../../config/registry.mjs) defines every build variable, and [Environment Configuration](./environment-configuration.md), which `npm run config:generate` writes, shows where each one applies. A local build needs no `.env`: both values in `.env.example` are optional and blank.
 
 The [Deployment Guide](./deployment.md#github-repository-configuration) lists each repo variable and secret the workflows read. `production-deploy.yml` passes the `CLOUDFLARE_TOKEN_PROD` secret to the build as `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`.
 
@@ -169,7 +169,7 @@ Classic branch protection rules; the repo has no rulesets.
   - Requires no pull request and no review.
   - Exempts admins, so the post-promotion sync can push directly.
   - Blocks force pushes and deletion.
-  - A renamed job or a retired workflow in the required list blocks every PR to `develop` until the rule changes to match.
+  - When a job in the required list gets a new name, or its workflow goes away, the rule blocks every PR to `develop` until someone updates the list.
   - Recreate: Settings → Branches → Add classic branch protection rule for `develop`. Check **Require status checks to pass before merging** and **Require branches to be up to date before merging**, and add the three checks. Leave **Do not allow bypassing the above settings**, **Allow force pushes**, and **Allow deletions** unchecked.
 - **`main`**:
   - Requires a pull request, with no approvals and no status checks: the PRs into `develop` already ran the checks.
@@ -180,8 +180,8 @@ Classic branch protection rules; the repo has no rulesets.
 ### Actions
 
 - **Workflow permissions**: read repository contents and packages. Each workflow sets its own `permissions:` block.
-- **Allow GitHub Actions to create and approve pull requests**: on. `notion-migrate.yml` opens its PR with the default `GITHUB_TOKEN`, which needs this setting.
-  - Recreate: Settings → Actions → General → Workflow permissions: select **Read repository contents and packages permissions**, and check **Allow GitHub Actions to create and approve pull requests**.
+- **Allow GitHub Actions to create and approve pull requests**: off. No workflow opens a pull request.
+  - Recreate: Settings → Actions → General → Workflow permissions: select **Read repository contents and packages permissions**, and leave **Allow GitHub Actions to create and approve pull requests** unchecked.
 
 ### Environments
 
@@ -267,7 +267,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) for clear histo
 
 A: **`develop`**: No. Every change reaches `develop` through a PR from a feature branch, so the checks run on it. The post-promotion sync is the only direct push, and it adds no code.
 
-**`main`**: No. `main` takes only promotion PRs from `develop`, production fixes included.
+**`main`**: No. `main` takes only promotion PRs from `develop`, even for a production fix.
 
 ### Q: What if I need an urgent production fix?
 

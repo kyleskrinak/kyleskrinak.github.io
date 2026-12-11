@@ -1,42 +1,40 @@
 #!/usr/bin/env node
 /**
  * Migrate the oldest "ready to post" page in the Notion Blog Backlog
- * database into a new src/content/posts/<slug>/ directory.
+ * database into a new src/content/posts/<date>-<slug>/ directory.
  *
  * Usage:
- *   node scripts/migrate-notion-post.mjs [--dry-run]
+ *   npm run migrate-notion-post
  *
- * --dry-run: skip the `gh pr list` open-PR guard (no GitHub context needed
- * locally) — everything else (Notion read, file write) still runs, so the
- * generated post can be inspected by hand. Does not perform any Notion
- * write-back itself; write-back is always a separate step (see
- * scripts/notion-writeback.mjs), invoked by the workflow only after a PR is
- * confirmed created.
+ * Run it in a terminal, on any branch; it takes no arguments. It shows the
+ * page it found and asks "Migrate this page? [y/N]". Any answer other than
+ * y or yes ends the run, and nothing changes in the repo or in Notion. On a
+ * yes, it writes the post with `draft: true`, then sets the page's Status to
+ * "in review" and fills in its Post URL. It runs no git command.
  *
  * Env vars:
- *   NOTION_API_TOKEN                    required
+ *   NOTION_API_TOKEN                     required
  *   NOTION_BLOG_BACKLOG_DATA_SOURCE_ID   required
- *   GH_TOKEN                            required unless --dry-run
- *   GITHUB_OUTPUT                       optional; if unset, outputs are logged
- *   SITE_URL                            optional; post-url origin. Defaults
- *                                       to production; must be http(s).
- *                                       Checked before any Notion read.
+ *   SITE_URL                             optional; the Post URL's origin.
+ *                                        Defaults to production; must be
+ *                                        http(s). The script checks it
+ *                                        before any Notion read.
  *
- * Exits 0 with no output written when there is nothing to migrate. When the
- * selected page has already been migrated, the idempotency guards below
- * still return early, but `notion-page-id`, `title`, and `slug` are written
- * before those guards run — only `post-url` is withheld on that no-op path
- * (see .github/workflows/notion-migrate.yml, which gates on `post-url`).
+ * Exits 0 when no page has Status "ready to post", when the page already
+ * has a Post URL or a post directory, and when the answer is no.
  *
- * Exits 1 when the selected page has an empty Name or an empty Description.
- * Neither failure writes a file, and the page stays "ready to post", so the
- * next run retries it once the field is filled in.
+ * Exits 1 when stdin isn't a terminal, because the prompt needs one; a
+ * Claude Code session's shell has none. It also exits 1 when the page has
+ * an empty Name or an empty Description. Neither failure writes a file, and
+ * the page stays "ready to post", so the next run retries it once the field
+ * holds text. Last, it exits 1 when the Notion update fails after the file
+ * write, and the error names the directory to delete before a rerun.
+ *
+ * Exits 2 when it receives an argument.
  */
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { randomUUID } from 'node:crypto';
-import { readdir, appendFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readdir, writeFile } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { isEntryPoint } from './lib/entry-point.mjs';
 import { stringify as stringifyYaml } from 'yaml';
 import kebabcase from 'lodash.kebabcase';
@@ -52,14 +50,13 @@ import {
 } from './lib/post-scaffold.mjs';
 import { resolveSiteUrl } from './lib/pdf-helpers.mjs';
 
-const execFileAsync = promisify(execFile);
-
 const ROOT = process.cwd();
 const BLOG_DIR = join(ROOT, 'src/content/posts');
 const DATA_SOURCE_ID = process.env.NOTION_BLOG_BACKLOG_DATA_SOURCE_ID;
 
-// Mirrors src/utils/slugify.ts's hybrid algorithm exactly. Reimplemented
-// here (not imported) because scripts/ is plain Node ESM with no TS loader.
+// Mirrors src/utils/slugify.ts's hybrid algorithm exactly. This file
+// reimplements it in place of an import because scripts/ is plain Node ESM
+// with no TS loader.
 function hasNonLatin(str) {
 	return /[^\x00-\x7F]/.test(str);
 }
@@ -71,33 +68,30 @@ export function slugifyStr(str) {
 	return slugify(normalized, { lower: true });
 }
 
-export function parseArgs(argv) {
-	const opts = { dryRun: false };
-	for (const a of argv) {
-		if (a === '--dry-run') opts.dryRun = true;
-		else throw new Error(`Unknown flag: ${a}`);
-	}
-	return opts;
+// The confirmation prompt's answer rule: y or yes, in any case, migrates the
+// page. Every other answer, an empty one included, declines.
+export function isYes(answer) {
+	return /^(?:y|yes)$/i.test(String(answer ?? '').trim());
 }
 
-async function writeOutput(name, value) {
-	if (process.env.GITHUB_OUTPUT) {
-		// Multiline-safe form (GitHub Actions "heredoc" output syntax). The
-		// simple NAME=value form corrupts GITHUB_OUTPUT if value contains a
-		// newline (e.g. a Notion title with a line break) — a random
-		// delimiter avoids collisions with the value's own content.
-		const delimiter = `ghadelimiter_${randomUUID()}`;
-		await appendFile(process.env.GITHUB_OUTPUT, `${name}<<${delimiter}\n${value}\n${delimiter}\n`);
-	} else {
-		console.log(`[output] ${name}=${value}`);
+// Asks the question on the terminal and returns isYes(answer). Ctrl-C or
+// Ctrl-D closes the interface before an answer arrives, and that counts as
+// a no.
+async function confirm(question) {
+	const rl = createInterface({ input: process.stdin, output: process.stdout });
+	const closed = new Promise(resolve => rl.once('close', () => resolve('')));
+	try {
+		return isYes(await Promise.race([rl.question(question).catch(() => ''), closed]));
+	} finally {
+		rl.close();
 	}
 }
 
 export function plainTextTitle(page) {
 	const richText = page.properties?.Name?.title ?? [];
 	// Notion titles can contain soft line breaks; collapse all whitespace
-	// (not just leading/trailing) so PR titles, issue titles, and logs
-	// stay single-line and stable.
+	// (not just leading/trailing) so the confirmation prompt, the slug, and
+	// the logs stay single-line and stable.
 	return richText.map(t => t.plain_text).join('').replace(/\s+/g, ' ').trim();
 }
 
@@ -105,8 +99,8 @@ function postUrlValue(page) {
 	return page.properties?.['Post URL']?.url ?? null;
 }
 
-// Collapse-and-trim, shared by the plain-text property extractors below —
-// mirrors plainTextTitle()'s whitespace handling so Description/Caption
+// Collapse-and-trim, which the plain-text property extractors below share.
+// It mirrors plainTextTitle()'s whitespace handling so Description/Caption
 // behave the same way a multi-line Notion title does.
 function collapseWhitespace(s) {
 	return s.replace(/\s+/g, ' ').trim();
@@ -117,9 +111,9 @@ export function plainTextDescription(page) {
 }
 
 // content.config.ts requires `description` (upstream AstroPaper's schema), so
-// a post without one fails the Astro build. main() calls this before any
-// download or write: a throw there lets the workflow's failure steps open a
-// tracking issue and flag the Notion page, in place of a PR that can't build.
+// a post without one fails the Astro build. main() calls this before the
+// prompt, any download, and any write, so a throw there ends the run before
+// it writes a post that can't build.
 export function requireDescription(page) {
 	const description = plainTextDescription(page);
 	if (!description) {
@@ -143,15 +137,15 @@ export function plainTextCaption(page) {
 
 // Notion auto-creates new multi-select options on write with no
 // case-insensitive dedup against existing ones ("react" and "React" become
-// two separate options) — this is a known limitation, not handled here.
+// two separate options). This script doesn't handle that known limitation.
 export function extractTags(page) {
 	return (page.properties?.Tags?.multi_select ?? []).map(option => option.name.trim());
 }
 
-// Plain-text extraction with no Markdown formatting applied — required for
-// code block contents (where backticks/bold/link syntax would corrupt the
-// code or break fence structure) and for any value going into GitHub
-// metadata or frontmatter, where Markdown isn't wanted or would be unsafe.
+// Plain-text extraction that applies no Markdown formatting. Code block
+// contents need it, since backticks/bold/link syntax would corrupt the code
+// or break fence structure, and so does any value going into frontmatter,
+// where Markdown has no place or would be unsafe.
 export function richTextToPlainText(richText) {
 	return (richText ?? []).map(t => t.plain_text).join('');
 }
@@ -166,8 +160,8 @@ export function fenceFor(code) {
 }
 
 // Notion link hrefs are untrusted external input: reject anything that
-// isn't http(s) so a "javascript:"/"data:" URL can't be emitted into a
-// generated post. Notion hrefs are always absolute (not repo-relative), so
+// isn't http(s), so the script never emits a "javascript:"/"data:" URL into
+// a generated post. Notion hrefs are always absolute (not repo-relative), so
 // an http(s)-only allowlist doesn't risk breaking valid relative links.
 export function safeHttpUrl(url) {
 	try {
@@ -178,7 +172,7 @@ export function safeHttpUrl(url) {
 	}
 }
 
-// Inline code spans wrapped with a fixed single backtick break if the text
+// A fixed single-backtick wrapper breaks an inline code span if the text
 // itself contains a backtick (e.g. a template literal). CommonMark code
 // spans use a fence one backtick longer than the longest backtick run in
 // the content, and pad with a space on each side when the content starts
@@ -193,14 +187,14 @@ export function inlineCodeSpan(s) {
 }
 
 // Escapes CommonMark's inline special characters in literal text that is
-// NOT already going through a code span (code spans are delimited by
-// backticks and their content is literal per spec, so inlineCodeSpan()
+// NOT already going through a code span (backticks delimit code spans, and
+// the spec treats their content as literal, so inlineCodeSpan()
 // handles that case on its own — running this over code-span content too
 // would double-escape it). Without this, Notion text that merely *contains*
 // markdown-significant characters — "*emphasis*" typed as literal text, a
-// stray "_", a "[citation]", or a pasted "<tag>" — would be silently
-// reinterpreted as Markdown/HTML by the renderer instead of appearing as
-// the literal characters the author typed.
+// stray "_", a "[citation]", or a pasted "<tag>" — would reach the
+// renderer, which would silently reinterpret it as Markdown/HTML instead of
+// showing the literal characters the author typed.
 export function escapeMarkdownText(s) {
 	return s.replace(/[\\`*_[\]<>]/g, '\\$&');
 }
@@ -219,8 +213,8 @@ export function richTextToMarkdown(richText) {
 			const safeHref = safeHttpUrl(t.href);
 			// s can't prematurely close the Markdown link-text slot either
 			// way: non-code tokens went through escapeMarkdownText() above
-			// (including `]`), and code-annotated tokens are wrapped by
-			// inlineCodeSpan() as a backtick code span — CommonMark parses
+			// (including `]`), and inlineCodeSpan() wraps code-annotated
+			// tokens as a backtick code span — CommonMark parses
 			// code spans as atomic units before matching link brackets, so
 			// a literal `]` inside one is inert. Wrap the destination in
 			// angle brackets — CommonMark treats a bare destination as
@@ -252,10 +246,9 @@ const SUPPORTED_BLOCK_TYPES = new Set([
 
 /**
  * Fetches page blocks and downloads every image into memory, converting
- * each to a WebP buffer. No filesystem write happens here — per the plan's
- * atomicity requirement, all Notion reads must complete before the file
- * write step begins, so a failed fetch never leaves a partial directory to
- * clean up.
+ * each to a WebP buffer. No filesystem write happens here: all Notion reads
+ * complete before the file write step begins, so a failed fetch never leaves
+ * a partial directory to clean up.
  */
 export async function fetchContentAndImages(notion, pageId) {
 	const blocks = await fetchAllBlocks(notion, pageId);
@@ -266,8 +259,8 @@ export async function fetchContentAndImages(notion, pageId) {
 	for (const block of blocks) {
 		const type = block.type;
 		if (!SUPPORTED_BLOCK_TYPES.has(type)) {
-			lines.push(`<!-- MIGRATION: unsupported block "${type}" omitted -->`, '');
-			console.warn(`Unsupported block type "${type}" — inserted marker, review manually.`);
+			lines.push(`<!-- MIGRATION: the script skipped an unsupported "${type}" block -->`, '');
+			console.warn(`Unsupported block type "${type}": the script inserted a marker; review it by hand.`);
 			listCounter = 0;
 			continue;
 		}
@@ -341,12 +334,12 @@ export async function fetchContentAndImages(notion, pageId) {
 			}
 		}
 		if (block.has_children) {
-			// Nested children (indented sub-blocks: toggles, nested lists,
-			// callouts, etc.) are never fetched here — fetchAllBlocks only
-			// walks the page's top-level block list — so flag the gap
+			// fetchAllBlocks never fetches nested children (indented
+			// sub-blocks: toggles, nested lists, callouts, etc.), because it
+			// walks only the page's top-level block list, so flag the gap
 			// instead of silently dropping the nested content.
-			lines.push(`<!-- MIGRATION: nested content under this ${type} block was omitted — review in Notion -->`);
-			console.warn(`Block "${type}" has nested children that were not migrated — inserted marker, review manually.`);
+			lines.push(`<!-- MIGRATION: the script left out the nested content under this ${type} block; review it in Notion -->`);
+			console.warn(`Block "${type}" has nested children that the script didn't migrate. It inserted a marker; review it by hand.`);
 		}
 		lines.push('');
 	}
@@ -354,10 +347,10 @@ export async function fetchContentAndImages(notion, pageId) {
 	return { markdown: lines.join('\n').trim() + '\n', images };
 }
 
-// Both guards below key off slugStem (the title-derived slug with no date
-// prefix), not the full date-prefixed slug — the slug embeds today's date,
-// so a rerun on a later day for the same Notion page would otherwise derive
-// a different slug and silently defeat the idempotency check.
+// The folder guard below keys off slugStem (the title-derived slug with no
+// date prefix), not the full date-prefixed slug — the slug embeds today's
+// date, so a rerun on a later day for the same Notion page would otherwise
+// derive a different slug and silently defeat the check.
 
 async function directoryExistsForSlug(slugStem) {
 	const entries = await readdir(BLOG_DIR).catch(() => []);
@@ -367,39 +360,30 @@ async function directoryExistsForSlug(slugStem) {
 	});
 }
 
-async function openPrExistsForSlug(slugStem) {
-	try {
-		const { stdout } = await execFileAsync('gh', ['pr', 'list', '--state', 'open', '--json', 'headRefName', '--limit', '100']);
-		const branchRe = new RegExp(`^automation/notion-(?:\\d{4}-\\d{2}-\\d{2}-)?${slugStem}$`);
-		return JSON.parse(stdout).some(pr => branchRe.test(pr.headRefName));
-	} catch (err) {
-		throw new Error(`Failed to check for an existing open PR (slug stem "${slugStem}"): ${err.message}`);
-	}
-}
-
 async function main() {
-	let opts;
-	try {
-		opts = parseArgs(process.argv.slice(2));
-	} catch (err) {
-		console.error(err.message);
+	if (process.argv.length > 2) {
+		console.error(`This command takes no arguments; it received: ${process.argv.slice(2).join(' ')}`);
 		process.exit(2);
 	}
 
-	if (!process.env.NOTION_API_TOKEN) {
-		console.error('NOTION_API_TOKEN environment variable is required.');
-		process.exit(1);
-	}
-	if (!DATA_SOURCE_ID) {
-		console.error('NOTION_BLOG_BACKLOG_DATA_SOURCE_ID environment variable is required.');
-		process.exit(1);
-	}
-	if (!opts.dryRun && !process.env.GH_TOKEN) {
-		console.error('GH_TOKEN environment variable is required (used for the open-PR idempotency guard). Pass --dry-run to skip it locally.');
+	// The y/N prompt needs a terminal. A Claude Code session's shell has
+	// none, so this check also keeps a session from running the migration.
+	// It runs before any Notion read.
+	if (!process.stdin.isTTY) {
+		console.error('This command asks for a y/N answer, so it needs a terminal. Run `npm run migrate-notion-post` in your own terminal.');
 		process.exit(1);
 	}
 
-	// The site origin for the post-url output. resolveSiteUrl() trims SITE_URL,
+	if (!process.env.NOTION_API_TOKEN) {
+		console.error('NOTION_API_TOKEN has no value. Export it in your shell, then run the command again.');
+		process.exit(1);
+	}
+	if (!DATA_SOURCE_ID) {
+		console.error('NOTION_BLOG_BACKLOG_DATA_SOURCE_ID has no value. Export it in your shell, then run the command again.');
+		process.exit(1);
+	}
+
+	// The site origin for the Post URL. resolveSiteUrl() trims SITE_URL,
 	// falls back to production, and throws on an invalid value, so it runs here,
 	// before any Notion read or filesystem write.
 	const siteUrl = resolveSiteUrl();
@@ -414,56 +398,64 @@ async function main() {
 	});
 
 	if (queryRes.results.length === 0) {
-		console.log('Nothing to migrate — no page with Status "ready to post".');
+		console.log('Nothing to migrate — no page has Status "ready to post".');
 		return;
 	}
 
 	const page = queryRes.results[0];
 	const title = plainTextTitle(page);
 	if (!title) {
-		throw new Error(`Page ${page.id} has an empty Name/title — cannot derive a slug.`);
+		throw new Error(`Page ${page.id} has an empty Name/title — the script can't derive a slug.`);
 	}
-
-	// Emit page id + title as early as possible so a failure anywhere below
-	// still lets the workflow's failure-reporting steps target this page.
-	await writeOutput('notion-page-id', page.id);
-	await writeOutput('title', title);
 
 	const slugStem = slugifyStr(title);
 	// Capture the Eastern date once and reuse it everywhere below — calling
 	// todayEasternDate() again later could return a different day if the run
-	// straddles Eastern midnight, desyncing the slug from pubDatetime/post-url.
+	// straddles Eastern midnight, desyncing the slug from pubDatetime and the
+	// Post URL.
 	const postDate = todayEasternDate();
 	const slug = `${postDate}-${slugStem}`;
 	if (!SLUG_RE.test(slugStem)) {
 		throw new Error(`Derived slug "${slug}" is invalid after slugifying title "${title}".`);
 	}
-	await writeOutput('slug', slug);
+	const postDir = join(BLOG_DIR, slug);
+	const relDir = `${relative(ROOT, postDir)}/`;
+	const postUrl = `${siteUrl}/posts/${slug}/`;
 
-	// Idempotency guards, in order (see plan for why each is needed).
+	// Each guard stops a second migration of the same page.
 	if (await directoryExistsForSlug(slugStem)) {
-		console.log(`A post directory for "${slugStem}" already exists — already migrated, skipping.`);
+		console.log(`src/content/posts/ already holds a directory for "${slugStem}", so the run stops. Delete that directory to migrate the page again.`);
 		return;
 	}
 	const existingPostUrl = postUrlValue(page);
 	if (existingPostUrl) {
-		console.log(`Page ${page.id} already has a Post URL (${existingPostUrl}) — skipping.`);
-		return;
-	}
-	if (!opts.dryRun && await openPrExistsForSlug(slugStem)) {
-		console.log(`An open PR already exists for "${slugStem}" — skipping.`);
+		console.log(`Page "${title}" already has a Post URL (${existingPostUrl}), so the run stops. Clear the Post URL in Notion to migrate the page again.`);
 		return;
 	}
 
 	// After the guards, so an already-migrated page still skips; before the
-	// block walk, so a missing Description costs no downloads.
+	// prompt and the block walk, so a missing Description costs no question
+	// and no downloads.
 	const description = requireDescription(page);
+
+	console.log([
+		'Oldest page with Status "ready to post":',
+		`  Title:       ${title}`,
+		`  Description: ${description}`,
+		`  Created:     ${todayEasternDate(new Date(page.created_time))}`,
+		`  Folder:      ${relDir}`,
+		`  URL:         ${postUrl}`,
+		'',
+	].join('\n'));
+	if (!(await confirm('Migrate this page? [y/N] '))) {
+		console.log('Stopped. The run changed nothing in the repo or in Notion.');
+		return;
+	}
 
 	// All Notion reads (block walk + image downloads) complete, fully in
 	// memory, before any filesystem write begins below.
 	const { markdown, images } = await fetchContentAndImages(notion, page.id);
 
-	const postDir = join(BLOG_DIR, slug);
 	await createPostDirectory(postDir, async (dir) => {
 		for (const img of images) {
 			await writeFile(join(dir, img.name), img.buffer);
@@ -487,18 +479,39 @@ async function main() {
 
 		const fm = stringifyYaml(frontmatter);
 		const indexPath = await writePostIndex(dir, fm, `\n${markdown}`);
-		console.log(`Created ${indexPath}`);
+		console.log(`Created ${relative(ROOT, indexPath)}`);
 	});
 
-	const postUrl = `${siteUrl}/posts/${slug}/`;
-	await writeOutput('post-url', postUrl);
+	// The post directory exists from here on. When the update fails, the
+	// page keeps Status "ready to post", and the folder guard above stops
+	// every rerun until someone deletes the directory, so the error names it.
+	try {
+		await notion.pages.update({
+			page_id: page.id,
+			properties: {
+				'Post URL': { url: postUrl },
+				Status: { select: { name: 'in review' } },
+			},
+		});
+	} catch (err) {
+		throw new Error(
+			`The script wrote ${relDir}, but the Notion update failed: ${err.message}\n` +
+			`The page still has Status "ready to post". Delete ${relDir} before you run the command again.`,
+		);
+	}
 
-	console.log(`Migrated Notion page ${page.id} -> ${postDir}`);
+	console.log([
+		'',
+		'Migrated the page. Its Notion Status now reads "in review", and its Post URL holds the URL below.',
+		`Title:  ${title}`,
+		`Folder: ${relDir}`,
+		`URL:    ${postUrl}`,
+	].join('\n'));
 }
 
-// Only run when invoked directly, so the pure functions above stay importable
-// (e.g. by tests/unit/migrate-notion-post.test.mjs) without instantiating the
-// Notion client or exiting the process.
+// Run main() only when Node runs this file directly, so other modules (e.g.
+// tests/unit/migrate-notion-post.test.mjs) can import the pure functions
+// above without instantiating the Notion client or exiting the process.
 if (isEntryPoint(import.meta.url)) {
 	main().catch(err => {
 		console.error(err.stack || err.message || err);
