@@ -79,6 +79,11 @@ test.describe('Sitemap Validation', () => {
 			expect(sitemapUrls).toContain(`${productionDomain}/stack/`);
 		});
 
+		test('includes workflow page', async () => {
+			const productionDomain = 'https://kyle.skrinak.com';
+			expect(sitemapUrls).toContain(`${productionDomain}/workflow/`);
+		});
+
 		test('includes /presentations/ listing page', async () => {
 			const productionDomain = 'https://kyle.skrinak.com';
 			expect(sitemapUrls).toContain(`${productionDomain}/presentations/`);
@@ -174,7 +179,7 @@ test.describe('Sitemap Validation', () => {
 		});
 
 		test('posts carry a real lastmod; other entries omit it', async () => {
-			// Parsed per <url> block rather than by counting tags document-wide.
+			// The test parses each <url> block on its own rather than counting tags document-wide.
 			// A document-wide count cannot tell "every post declares its own date"
 			// apart from "every URL declares the same build date" — which is
 			// exactly the defect this sitemap used to have, and which a bare
@@ -201,9 +206,9 @@ test.describe('Sitemap Validation', () => {
 				expect(lastmod).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 			});
 
-			// Static pages, presentation decks and the archive PDFs have no
+			// Static pages, presentation decks, and the archive PDFs have no
 			// per-entry modification date to draw on. Omitting the element is
-			// valid per the sitemaps.org schema and is preferred over stamping
+			// valid per the sitemaps.org schema, and it beats stamping
 			// the build date, which tells crawlers that every URL changes on
 			// every deploy and so carries no signal about what actually did.
 			others.forEach(({ loc, lastmod }) => {

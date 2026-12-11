@@ -12,12 +12,13 @@
 # The script forwards any arguments after the mode to Playwright, so
 # `./scripts/visual-test.sh docker --grep home` filters as it would directly.
 #
-# Why docker/docker-baseline: pr-visual-check.yml runs on ubuntu-latest, which
-# rasterizes the site's web font differently from macOS. Baselines that a bare
-# `npm run test:visual:baseline` writes on macOS will consistently fail CI's pixel
-# comparison even with no real visual change. These modes run the same test through the official
-# Playwright Docker image (its tag matches the installed @playwright/test version, on the
-# Ubuntu codename CI currently uses), so the baselines in the repo match CI pixel for pixel.
+# Why docker/docker-baseline: macOS rasterizes the site's web font differently from
+# Linux, and a glyph the web font lacks falls back to whatever fonts the machine has.
+# Baselines that a bare `npm run test:visual:baseline` writes on macOS will consistently
+# fail CI's pixel comparison even with no real visual change. These modes run the same
+# test through the official Playwright Docker image (its tag matches the installed
+# @playwright/test version). pr-visual-check.yml runs its visual step through the docker
+# mode too, so CI and the baselines in the repo render in the same image.
 
 set -e
 
@@ -153,8 +154,8 @@ ENVIRONMENT=${1:-local}
 shift $(( $# > 0 ? 1 : 0 ))
 PLAYWRIGHT_ARGS=("$@")
 
-# Ubuntu codename backing GitHub's `ubuntu-latest` runner (see .github/workflows/pr-visual-check.yml).
-# Update this if CI's runs-on target changes (e.g. a future ubuntu-latest bump).
+# Ubuntu codename of the Playwright image. pr-visual-check.yml runs its visual step
+# through the docker mode, so CI renders in this image too.
 DOCKER_UBUNTU_CODENAME="noble"
 
 run_in_docker() {
@@ -171,7 +172,7 @@ run_in_docker() {
   fi
 
   if ! command -v docker >/dev/null 2>&1; then
-    echo "Docker is not installed. Install Docker Desktop and retry." >&2
+    echo "This machine has no docker command. Install Docker Desktop and retry." >&2
     exit 1
   fi
   if ! docker info >/dev/null 2>&1; then
@@ -186,7 +187,7 @@ run_in_docker() {
   }
 
   local image="mcr.microsoft.com/playwright:v${playwright_version}-${DOCKER_UBUNTU_CODENAME}"
-  echo "🐳 Running visual tests in Docker (${image}) — fonts/rendering match the CI runner"
+  echo "🐳 Running visual tests in Docker (${image}) — the same image CI runs"
 
   # -v /app/node_modules shadows the bind-mounted host node_modules with a container-only
   # volume, so `npm ci --ignore-scripts` installs Linux-native binaries (e.g. sharp) without

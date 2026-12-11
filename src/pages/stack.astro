@@ -20,7 +20,7 @@ const builtAt = dayjs().tz(SITE_TIMEZONE);
 // The fork base: package.json keeps the version bb6da59 copied from AstroPaper
 // (UPSTREAM.md, rule 4).
 const { engines, version: themeForkVersion } = packageJson;
-// The version in upstream's package.json at the last upstream commit merged.
+// The version in upstream's package.json at the last upstream commit the site merged.
 // Each upstream merge updates it (UPSTREAM.md, update procedure).
 const themeMergedVersion = "7.0.0";
 
@@ -42,7 +42,7 @@ function installedVersion(name: string): string {
 
 <Layout
   title={`Blog Stack | ${config.site.title}`}
-  description="The technology stack behind this blog: Astro, AstroPaper, Tailwind CSS, Pagefind, and how it all gets published."
+  description="The technology stack behind this blog: Astro, AstroPaper, Tailwind CSS, Pagefind, and how a change reaches production."
 >
   <Header />
   <Breadcrumb />
@@ -53,16 +53,16 @@ function installedVersion(name: string): string {
       <h2>What powers this blog</h2>
 
       <p>
-        This blog is a statically generated site — Astro pre-builds every page
-        at deploy time into plain HTML, CSS, and JavaScript. No server runtime,
-        no database, no CMS. The result: fast, secure, and cheap to host.
+        This blog is a static site — Astro pre-builds every page at deploy time
+        into plain HTML, CSS, and JavaScript. No server runtime, no database, no
+        CMS. The result: fast, secure, and cheap to host.
       </p>
 
       <p>
         The static site generator is <a href="https://astro.build/">Astro</a>,
-        built on Node.js. Astro ships zero JavaScript to the browser by default,
-        adding only what each page explicitly requires. The visual theme is <a
-          href="https://github.com/satnaing/astro-paper">AstroPaper</a
+        which runs on Node.js. Astro ships zero JavaScript to the browser by
+        default, adding only what each page explicitly requires. The visual
+        theme is <a href="https://github.com/satnaing/astro-paper">AstroPaper</a
         > by Sat Naing and contributors, which I've adapted and extended for this
         site. Astro's Fonts API supplies the typeface, Google Sans Code. <a
           href="https://pagefind.app/">Pagefind</a
@@ -134,10 +134,10 @@ function installedVersion(name: string): string {
       <p>
         On 2026-10-31, I ran Lighthouse against every page type in both the
         light and dark themes. It found accessibility failures: link and badge
-        colors a shade too faint for their backgrounds, breadcrumb links set
-        apart by color alone, a skipped heading level on tag pages, and two
-        embeds without titles. Fixing them brought Accessibility to 100 on the
-        three posts in the table above. The same audit caught the hero image
+        colors a shade too faint for their backgrounds, breadcrumb links that
+        stood apart by color alone, tag pages that skipped a heading level, and
+        two embeds without titles. Fixing them brought Accessibility to 100 on
+        the three posts in the table above. The same audit caught the hero image
         telling browsers it displays at 1200 pixels wide, when the layout caps
         it at 736. Desktop readers now download a smaller file.
       </p>
@@ -187,7 +187,7 @@ function installedVersion(name: string): string {
               ></td
             >
             <td
-              >forked from {themeForkVersion}; upstream changes merged through {
+              >fork of {themeForkVersion}, with upstream changes through {
                 themeMergedVersion
               }</td
             >
@@ -227,9 +227,9 @@ function installedVersion(name: string): string {
           <strong>Strong SEO and accessibility.</strong> Production scores SEO 100
           without extra configuration. Accessibility reached 100 on the comparison
           posts after an October 2026 pass on theme colors and markup. (An earlier
-          version of the site included Disqus comments lazy-loaded on scroll; after
-          a month of paid trial without engagement I decided the license cost outweighed
-          the value and removed the integration.)
+          version of the site lazy-loaded Disqus comments on scroll; after a month
+          of paid trial without engagement I decided the license cost outweighed the
+          value and removed the integration.)
         </li>
         <li>
           <strong>Full-text search without a backend.</strong> Pagefind builds a search
@@ -239,7 +239,7 @@ function installedVersion(name: string): string {
         <li>
           <strong>Automatic image optimization.</strong> Sharp resizes and crops every
           hero image at build time. Browsers receive the right size for their viewport
-          — no oversized images shipped over the wire.
+          — the site sends no oversized images.
         </li>
         <li>
           <strong>Dark mode.</strong> Theme toggle persists across sessions, respects
@@ -254,19 +254,19 @@ function installedVersion(name: string): string {
           for every post.
         </li>
         <li>
-          <strong>Type-checked builds.</strong>{" "}
+          <strong>Type checks on every build.</strong>{" "}
           <code>astro check</code> runs before every build, so a type error stops
           the deploy.
         </li>
         <li>
           <strong>Visual regression testing.</strong>{" "}
           <a href="https://playwright.dev/">Playwright</a> runs screenshot comparisons
-          on every pull request to main to catch unintended layout changes before
+          on every pull request to develop to catch unintended layout changes before
           they reach production.
         </li>
       </ul>
 
-      <h2>Infrastructure and how a post gets published</h2>
+      <h2>Infrastructure and publishing</h2>
 
       <p>
         AWS S3 hosts the blog files; CloudFront delivers them from edge
@@ -275,25 +275,9 @@ function installedVersion(name: string): string {
       </p>
 
       <p>
-        Every change flows through a two-branch gitflow before reaching
-        production:
-      </p>
-
-      <ol>
-        <li><strong>develop</strong> — all work lands here first.</li>
-        <li>
-          <strong>main</strong> — a pull request from develop to main triggers a <a
-            href="https://github.com/features/actions">GitHub Actions</a
-          > build pipeline that runs the full build, validates configuration, and
-          runs a visual-regression pass. Merging that pull request starts the production
-          deploy: Astro build, S3 sync, and a CloudFront cache invalidation.
-        </li>
-      </ol>
-
-      <p>
-        No post reaches <a href="https://kyle.skrinak.com">kyle.skrinak.com</a> without
-        first passing its pull request's build and visual-regression checks. GitHub
-        Actions handles all deployments.
+        I publish a post through a pull request, the same way I ship a code
+        change. The <a href="/workflow/">workflow page</a> charts those steps and
+        marks which ones I take myself.
       </p>
     </section>
   </main>

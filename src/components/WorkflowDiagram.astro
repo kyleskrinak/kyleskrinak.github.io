@@ -1,0 +1,531 @@
+---
+// The workflow page's flowchart: inline SVG at the content column's width
+// (736px). Panel A maps each trigger to its first steps, and panel B draws
+// "Ship a change", the path every change takes to production.
+// src/content/pages/workflow.mdx holds the text version of the same steps, so
+// an edit here needs a matching edit there.
+
+type Kind = "me" | "session" | "auto" | "ref";
+type Port = "l" | "r" | "t" | "b";
+type Point = [number, number];
+
+interface Box {
+  id: string;
+  kind: Kind;
+  x: number;
+  w: number;
+  cy: number;
+  h: number;
+  lines: string[];
+  step?: number;
+}
+
+interface Edge {
+  from: string;
+  to: string;
+  fs?: Port;
+  ts?: Port;
+  mx?: number;
+  via?: Point[];
+  label?: string[];
+  lx?: number;
+  ly?: number;
+  anchor?: "start" | "middle";
+}
+
+const WIDTH = 736;
+const HEIGHT = 1090;
+const SLANT = 10;
+const LINE = 13;
+const PANEL_B = 640;
+
+const STYLE: Record<Kind, { fill: string; stroke: string; text: string }> = {
+  me: { fill: "#fde68a", stroke: "#92400e", text: "#111" },
+  session: { fill: "#bfdbfe", stroke: "#1e3a8a", text: "#111" },
+  auto: { fill: "#e5e7eb", stroke: "#374151", text: "#111" },
+  ref: { fill: "none", stroke: "currentColor", text: "currentColor" },
+};
+
+// Panel A: what starts the work. Columns as [x, width].
+const C1: Point = [6, 160];
+const C2: Point = [210, 160];
+const C3: Point = [414, 140];
+const C4: Point = [598, 132];
+
+const a = (
+  id: string,
+  kind: Kind,
+  [x, w]: Point,
+  cy: number,
+  lines: string[],
+  h = kind === "ref" ? 26 : 38
+): Box => ({ id, kind, x, w, cy, h, lines });
+
+const ship = "Ship a change";
+const shipAt5 = "Ship, from step 5";
+
+const panelA: Box[] = [
+  // Blog posts
+  a("t1", "me", C1, 49, ["an idea for a post"]),
+  a("ps", "session", C2, 49, ["set up the post", "in Notion"]),
+  a("p1", "me", C3, 49, ["brainstorm,", "outline, draft,", "and review"], 46),
+  a("p2", "auto", C4, 49, ["a workflow opens", "the PR"]),
+  a("p2x", "ref", C4, 104, [shipAt5]),
+  // Scheduled maintenance
+  a(
+    "t2",
+    "auto",
+    C1,
+    174,
+    ["the monthly or", "quarterly", "maintenance issue"],
+    51
+  ),
+  a("m1", "me", C2, 174, ["I work the list and", "post findings"]),
+  a("m1x", "ref", C4, 153, [ship]),
+  a("m1c", "me", C4, 195, ["I close the issue"], 26),
+  // Nightly checks
+  a("t3", "auto", C1, 278, ["a nightly check", "fails"]),
+  a("n1", "me", C2, 278, ["I triage it"]),
+  a("n1x", "ref", C4, 257, [ship]),
+  a("n1c", "me", C4, 299, ["I close the issue"], 26),
+  // Security review and dependency updates
+  a("t4", "auto", C1, 361, ["a security", "advisory"]),
+  a("t5", "auto", C1, 403, ["Renovate's Monday", "updates"]),
+  a("au", "session", C2, 382, ["audit: GO, REVIEW,", "or BLOCK"]),
+  a("aux", "ref", C4, 382, [shipAt5]),
+  // Theme updates
+  a("t6", "auto", C1, 465, ["an AstroPaper", "release notice"]),
+  a("u1", "session", C2, 465, ["merge the release and", "name each reversal"]),
+  a("u2", "me", C3, 465, ["I decide each", "reversal"]),
+  a("u2x", "ref", C4, 465, [ship]),
+  // Fixes and features
+  a("t7", "me", C1, 527, ["a fix or a feature", "I want"]),
+  a("t7x", "ref", C4, 527, [ship]),
+  // Resume review
+  a("t8", "auto", C1, 589, ["the quarterly", "resume review issue"]),
+  a("r1", "me", C2, 589, ["I revise the wording", "privately"]),
+  a("r2", "session", C3, 589, ["length check and", "term sweep"]),
+  a("r2x", "ref", C4, 589, [ship]),
+];
+
+const edgesA: Edge[] = [
+  { from: "t1", to: "ps" },
+  { from: "ps", to: "p1" },
+  { from: "p1", to: "p2" },
+  { from: "p2", to: "p2x", fs: "b", ts: "t" },
+  { from: "t2", to: "m1" },
+  {
+    from: "m1",
+    to: "m1x",
+    mx: 392,
+    label: ["needs a change"],
+    lx: 420,
+    ly: 149,
+  },
+  {
+    from: "m1",
+    to: "m1c",
+    mx: 392,
+    label: ["nothing to change"],
+    lx: 420,
+    ly: 191,
+  },
+  { from: "t3", to: "n1" },
+  { from: "n1", to: "n1x", mx: 392, label: ["needs a fix"], lx: 420, ly: 253 },
+  { from: "n1", to: "n1c", mx: 392, label: ["cleared"], lx: 420, ly: 295 },
+  { from: "t4", to: "au", mx: 188 },
+  { from: "t5", to: "au", mx: 188 },
+  { from: "au", to: "aux" },
+  { from: "t6", to: "u1" },
+  { from: "u1", to: "u2" },
+  { from: "u2", to: "u2x" },
+  { from: "t7", to: "t7x" },
+  { from: "t8", to: "r1" },
+  { from: "r1", to: "r2" },
+  { from: "r2", to: "r2x" },
+];
+
+// Panel B: ship a change. Local coordinates; PANEL_B shifts them down.
+const B1: Point = [6, 142];
+const B2: Point = [178, 142];
+const B3: Point = [416, 142];
+const B4: Point = [588, 142];
+
+const b = (
+  id: string,
+  kind: Kind,
+  [x, w]: Point,
+  cy: number,
+  lines: string[],
+  step?: number,
+  h = 56
+): Box => ({ id, kind, x, w, cy: cy + PANEL_B, h, lines, step });
+
+const panelB: Box[] = [
+  b(
+    "s1",
+    "session",
+    B1,
+    58,
+    ["feature branch:", "build, link check,", "and visual tests"],
+    1
+  ),
+  b(
+    "s2",
+    "session",
+    B2,
+    58,
+    ["commit with my go;", "image hook and", "disclosure hook"],
+    2
+  ),
+  b(
+    "s3",
+    "session",
+    B3,
+    58,
+    ["local code review,", "push with my go;", "Docker build hook"],
+    3
+  ),
+  b(
+    "s4",
+    "session",
+    B4,
+    58,
+    ["PR to develop with", "my go; disclosure", "hook reads it"],
+    4
+  ),
+  b("s5", "auto", B4, 150, ["three required", "checks must pass"], 5),
+  b("s6", "me", B3, 150, ["I merge into", "develop"], 6),
+  b(
+    "s7",
+    "session",
+    B2,
+    150,
+    ["local code review,", "promotion PR to", "main on my ask"],
+    7
+  ),
+  b("s8", "me", B1, 150, ["I merge it with a", "merge commit"], 8),
+  b(
+    "s9",
+    "auto",
+    B1,
+    244,
+    ["deploy: build,", "PDFs, S3, and", "CloudFront"],
+    9
+  ),
+  b(
+    "s10",
+    "session",
+    B2,
+    244,
+    ["sync develop to", "main and delete", "the branch"],
+    10
+  ),
+  b("post", "me", B2, 316, [
+    "a post: I mark it",
+    "posted and share",
+    "teasers",
+  ]),
+  b("resume", "session", B2, 388, [
+    "a resume change:",
+    "sweep the release",
+    "files",
+  ]),
+  b("close", "me", B3, 388, ["I close the issue"], undefined, 30),
+];
+
+const y = (local: number) => local + PANEL_B;
+
+const edgesB: Edge[] = [
+  { from: "s1", to: "s2" },
+  { from: "s2", to: "s3" },
+  { from: "s3", to: "s4" },
+  { from: "s4", to: "s5", fs: "b", ts: "t" },
+  { from: "s5", to: "s6", fs: "l", ts: "r" },
+  {
+    from: "s6",
+    to: "s7",
+    fs: "l",
+    ts: "r",
+    label: ["ready to ship,", "or a critical", "or high fix"],
+    lx: 368,
+    ly: y(115),
+    anchor: "middle",
+  },
+  { from: "s7", to: "s8", fs: "l", ts: "r" },
+  { from: "s8", to: "s9", fs: "b", ts: "t" },
+  { from: "s9", to: "s10" },
+  { from: "s9", to: "post", mx: 163 },
+  { from: "s9", to: "resume", mx: 163 },
+  { from: "resume", to: "close" },
+  {
+    from: "s9",
+    to: "close",
+    fs: "b",
+    ts: "b",
+    via: [
+      [77, y(440)],
+      [487, y(440)],
+    ],
+    label: ["work from an issue"],
+    lx: 90,
+    ly: y(436),
+  },
+];
+
+const boxes = [...panelA, ...panelB];
+const byId = new Map(boxes.map(box => [box.id, box]));
+
+const find = (id: string): Box => {
+  const box = byId.get(id);
+  if (!box) throw new Error(`WorkflowDiagram: no box named "${id}"`);
+  return box;
+};
+
+const top = (box: Box) => box.cy - box.h / 2;
+const inset = (box: Box) => (box.kind === "auto" ? SLANT / 2 : 0);
+
+const port = (box: Box, side: Port): Point => {
+  switch (side) {
+    case "l":
+      return [box.x + inset(box), box.cy];
+    case "r":
+      return [box.x + box.w - inset(box), box.cy];
+    case "t":
+      return [box.x + box.w / 2, top(box)];
+    case "b":
+      return [box.x + box.w / 2, top(box) + box.h];
+  }
+};
+
+const isSide = (p: Port) => p === "l" || p === "r";
+
+const route = (edge: Edge): string => {
+  const fs = edge.fs ?? "r";
+  const ts = edge.ts ?? "l";
+  const [x0, y0] = port(find(edge.from), fs);
+  const [x1, y1] = port(find(edge.to), ts);
+  let points: Point[];
+  if (edge.via) {
+    points = [[x0, y0], ...edge.via, [x1, y1]];
+  } else if (isSide(fs) && isSide(ts)) {
+    const mx = edge.mx ?? (x0 + x1) / 2;
+    points =
+      y0 === y1
+        ? [
+            [x0, y0],
+            [x1, y1],
+          ]
+        : [
+            [x0, y0],
+            [mx, y0],
+            [mx, y1],
+            [x1, y1],
+          ];
+  } else if (!isSide(fs) && !isSide(ts)) {
+    const my = (y0 + y1) / 2;
+    points =
+      x0 === x1
+        ? [
+            [x0, y0],
+            [x1, y1],
+          ]
+        : [
+            [x0, y0],
+            [x0, my],
+            [x1, my],
+            [x1, y1],
+          ];
+  } else if (isSide(ts)) {
+    points = [
+      [x0, y0],
+      [x0, y1],
+      [x1, y1],
+    ];
+  } else {
+    points = [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+    ];
+  }
+  return points.map(([px, py], i) => `${i ? "L" : "M"}${px} ${py}`).join(" ");
+};
+
+interface Shape {
+  poly?: string;
+  rx: number;
+  style: (typeof STYLE)[Kind];
+  t: number;
+}
+
+const shape = (box: Box): Shape => {
+  const t = top(box);
+  const style = STYLE[box.kind];
+  if (box.kind === "auto") {
+    const pts = [
+      [box.x + SLANT, t],
+      [box.x + box.w, t],
+      [box.x + box.w - SLANT, t + box.h],
+      [box.x, t + box.h],
+    ];
+    return { poly: pts.map(p => p.join(",")).join(" "), rx: 0, style, t };
+  }
+  const rx = box.kind === "me" ? 12 : box.kind === "ref" ? box.h / 2 : 0;
+  return { rx, style, t };
+};
+
+const baseline = (box: Box, i: number) =>
+  box.cy + (i - (box.lines.length - 1) / 2) * LINE + 4;
+
+const edges = [...edgesA, ...edgesB].map(edge => ({
+  ...edge,
+  d: route(edge),
+}));
+
+const labels = edges.flatMap(({ label, lx, ly, anchor }) =>
+  label && lx !== undefined && ly !== undefined
+    ? [{ label, lx, ly, anchor: anchor ?? "start" }]
+    : []
+);
+
+const dividers = [122, 226, 330, 434, 496, 558];
+---
+
+{
+  /* The SVG draws its edges, labels, and headings in currentColor. Prose takes
+   its color from the typography plugin's body gray, which the dark theme
+   doesn't flip, so the figure sets the theme's foreground color itself. */
+}
+<figure class="workflow-diagram text-foreground">
+  <div
+    tabindex="0"
+    role="region"
+    aria-label="Workflow diagram"
+    style="overflow-x: auto;"
+  >
+    <svg
+      role="img"
+      aria-labelledby="wf-title wf-desc"
+      width={WIDTH}
+      height={HEIGHT}
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      style="max-width: none;"
+    >
+      <title id="wf-title">How work reaches this site</title>
+      <desc id="wf-desc">
+        The flowchart's top panel, What starts the work, gives the first steps
+        for eight kinds of work, among them a new post, a Renovate pull request,
+        and the quarterly resume review. Below it, Ship a change numbers the ten
+        steps that put a change on the live site. A box's color and shape show
+        who does the step: yellow and rounded for me, blue and square for a
+        Claude Code session, and gray and slanted for the steps that run without
+        me. The text version below the flowchart describes the same steps in
+        sentences.
+      </desc>
+      <defs>
+        <marker
+          id="wf-arrow"
+          viewBox="0 0 10 10"
+          refX="10"
+          refY="5"
+          markerWidth="8"
+          markerHeight="8"
+          markerUnits="userSpaceOnUse"
+          orient="auto"
+        >
+          <path d="M0 0 L10 5 L0 10 z" fill="currentColor"></path>
+        </marker>
+      </defs>
+
+      <g fill="currentColor" font-size="13" font-weight="600">
+        <text x="6" y="16">What starts the work</text>
+        <text x="6" y={y(16)}>Ship a change</text>
+      </g>
+
+      <g stroke="currentColor" stroke-width="1">
+        {
+          dividers.map(dy => (
+            <line x1="6" x2="730" y1={dy} y2={dy} opacity="0.2" />
+          ))
+        }
+        <line x1="6" x2="730" y1="626" y2="626" opacity="0.3"></line>
+      </g>
+
+      <g fill="none" stroke="currentColor" stroke-width="1.5">
+        {edges.map(edge => <path d={edge.d} marker-end="url(#wf-arrow)" />)}
+      </g>
+
+      <g fill="currentColor" font-size="10">
+        {
+          labels.map(({ label, lx, ly, anchor }) => (
+            <text text-anchor={anchor}>
+              {label.map((line, i) => (
+                <tspan x={lx} y={ly + i * 12}>
+                  {line}
+                </tspan>
+              ))}
+            </text>
+          ))
+        }
+      </g>
+
+      {
+        boxes.map(box => {
+          const s = shape(box);
+          return (
+            <g>
+              {s.poly ? (
+                <polygon
+                  points={s.poly}
+                  fill={s.style.fill}
+                  stroke={s.style.stroke}
+                  stroke-width="1.5"
+                />
+              ) : (
+                <rect
+                  x={box.x}
+                  y={s.t}
+                  width={box.w}
+                  height={box.h}
+                  rx={s.rx}
+                  fill={s.style.fill}
+                  stroke={s.style.stroke}
+                  stroke-width="1.5"
+                  stroke-dasharray={box.kind === "ref" ? "4 3" : undefined}
+                />
+              )}
+              <text font-size="11" text-anchor="middle" fill={s.style.text}>
+                {box.lines.map((line, i) => (
+                  <tspan x={box.x + box.w / 2} y={baseline(box, i)}>
+                    {line}
+                  </tspan>
+                ))}
+              </text>
+              {box.step !== undefined && (
+                <g>
+                  <circle
+                    cx={box.x + 16}
+                    cy={s.t}
+                    r="9"
+                    fill={s.style.stroke}
+                  />
+                  <text
+                    x={box.x + 16}
+                    y={s.t + 3.5}
+                    font-size="10"
+                    font-weight="700"
+                    text-anchor="middle"
+                    fill="#fff"
+                  >
+                    {box.step}
+                  </text>
+                </g>
+              )}
+            </g>
+          );
+        })
+      }
+    </svg>
+  </div>
+</figure>

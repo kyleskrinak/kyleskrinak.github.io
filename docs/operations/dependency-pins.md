@@ -10,7 +10,7 @@ This site uses `package.json` `overrides` to pin specific transitive dependencie
 |---|---|---|---|
 | `fast-uri` | 3.1.9 | GHSA-q3j6-qgpj-74h6, GHSA-v39h-62p7-jpjc (path traversal, host confusion); GHSA-w74x-v6f9-j3xg, GHSA-xhq7-xmqj-769h, GHSA-wjr9-j795-jxcr, GHSA-333x-w4r6-6crp (scheme spoofing, path equivalence, host confusion, and scheme injection) | high |
 | `fast-xml-builder` | 1.1.7 | GHSA-5wm8-gmm8-39j9 (XML injection via unwanted quotes) | high |
-| `fast-xml-parser` | 5.7.0 | GHSA-gh4j-gqv2-49f6 (XML comment / CDATA injection) | moderate |
+| `fast-xml-parser` | 5.12.1 | GHSA-gh4j-gqv2-49f6 (XML comment / CDATA injection); GHSA-8r6m-32jq-jx6q (repeated DOCTYPE declarations reset the entity expansion limits); GHSA-474x-hrwr-fgx4 (quadratic CPU on unterminated stop-node tags); GHSA-7cfw-w2rf-f3jc (quadratic-time DoS in the validator's attribute scanner) | high |
 | `fflate` (under `satori` only) | 0.7.5 | GHSA-px8p-9vwx-vf98 (`unzipSync` infinite loop on malformed ZIP64 archives) | moderate |
 | `flatted` | 3.4.2 | GHSA-25h7-pfq9-p65f, GHSA-rf6f-7fwh-wjgh (DoS, prototype pollution) | high |
 | `brace-expansion` | 5.0.6 | GHSA-jxxr-4gwj-5jf2 (DoS via large numeric range) | moderate |
@@ -19,7 +19,7 @@ This site uses `package.json` `overrides` to pin specific transitive dependencie
 | `postcss` | 8.5.10 | GHSA-qx2v-qp2m-jg93 (XSS via stringify) | moderate |
 | `postcss-selector-parser` (under `@tailwindcss/typography` only) | 6.1.5 | GHSA-rj75-hqrm-r3gf (quadratic-time CPU exhaustion in flat selector parsing) | moderate |
 
-Each pin uses the **oldest** version that satisfies the advisory, which minimizes supply-chain exposure from fresh releases.
+A new pin starts at the **oldest** version that resolves its advisories, which minimizes supply-chain exposure from fresh releases. The Floor column records that version. A pin can sit above its floor after a Renovate bump, or when a dependent's range requires a newer release: `fast-xml-parser` 5.12.1 declares `fast-xml-builder` `^1.3.2`.
 
 ### Per-pin API-risk notes
 
@@ -73,5 +73,5 @@ Remove a pin once the dependency tree resolves to a non-vulnerable version on it
 
 ### Supply-chain hygiene in these pins
 - `overrides` instead of `npm audit fix` — avoids pulling in unrelated fresh releases.
-- Each pin uses the oldest version that resolves the advisory — minimizes exposure to fresh releases that fewer people have audited.
+- A new pin starts at the oldest version that resolves its advisory, which limits exposure to fresh releases that fewer people have audited.
 - An out-of-band check covered each new transitive package that the pins pull in (e.g., `@nodable/entities` via `fast-xml-parser`): it shares the parent's maintainer, has established adoption, and points to a real repository.

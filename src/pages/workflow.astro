@@ -1,0 +1,47 @@
+---
+import { getEntry, render } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import config from "@/config";
+
+const page = await getEntry("pages", "workflow");
+if (!page) throw new Error("Workflow page not found");
+
+const { Content } = await render(page);
+const { title, description } = page.data;
+---
+
+<Layout title={`${title} | ${config.site.title}`} description={description}>
+  <Header />
+  <Breadcrumb />
+  <main id="main-content" class="app-layout pb-12">
+    <h1 class="text-2xl font-semibold sm:text-3xl">{title}</h1>
+
+    <section class="app-prose max-w-app mt-8">
+      <Content />
+    </section>
+  </main>
+  <Footer />
+</Layout>
+
+<style is:global>
+  /* typography.css styles each prose <details> as a one-line disclosure
+     (inline-block, select-none) and hides the <p> elements inside it. The
+     text version needs its paragraphs and selectable text. Unlayered rules
+     outrank the @layer base rule there. */
+  .app-prose details.workflow-text {
+    display: block;
+    cursor: auto;
+    user-select: text;
+  }
+
+  .app-prose details.workflow-text p {
+    display: block;
+  }
+
+  .app-prose details.workflow-text summary {
+    cursor: pointer;
+  }
+</style>
