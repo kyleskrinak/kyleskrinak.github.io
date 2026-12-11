@@ -40,14 +40,15 @@ jobs:
         run: npm run config:validate
 
       - name: Check Cloudflare production token presence
-        # Informational only — logs presence/absence but does not fail the build.
-        # Enforcement (exit 1 on missing) is in secrets-check.yml (workflow_dispatch).
+        # config/registry.mjs marks the token required in production, so the
+        # deploy stops here, before the build and the S3 sync, when the secret
+        # is missing or empty.
         run: |
-          if [ -n "${PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN:-}" ]; then
-            echo "The production Cloudflare token holds a value (GitHub masks it)."
-          else
-            echo "The production Cloudflare token holds no value."
+          if [ -z "${PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN:-}" ]; then
+            echo "::error::The production Cloudflare token holds no value. Set the CLOUDFLARE_TOKEN_PROD repo secret."
+            exit 1
           fi
+          echo "The production Cloudflare token holds a value (GitHub masks it)."
         env:
           PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN_PROD }}
 

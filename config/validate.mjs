@@ -89,7 +89,7 @@ for (const [name, { gating, location }] of Object.entries(ConfigRegistry.analyti
 
 // Comprehensive workflow validation
 // WORKFLOW_TO_ENV_MAP includes only workflows that run 'npm run build:ci'.
-// Validation skips the others (linkwatch.yml, secrets-check.yml, etc.),
+// Validation skips the others (linkwatch.yml, weightwatch.yml, etc.),
 // because they don't run build:ci.
 const WORKFLOW_TO_ENV_MAP = {
   'production-deploy.yml': 'production-deploy',
