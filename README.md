@@ -94,7 +94,7 @@ npm run config:inspect   # Debug configuration values
 **Scheduled Checks** (nightly):
 
 - **Link Validation** - Two-tier verification (htmltest + browser) that filters false positives
-- **Page Weight** - Production's page weight against a 512 KiB budget (`weightwatch.yml`)
+- **Page Weight** - Production's page weight against a 512 KiB budget, plus an outage issue when the home page doesn't load (`weightwatch.yml`)
 
 **Test Suites** (you or CI run them):
 
@@ -106,13 +106,13 @@ See `/docs/testing/` for detailed guides.
 
 ## 🔒 Security & Supply Chain
 
-Layered dependency hardening to limit exposure from compromised or malicious packages:
+Layered dependency hardening to limit exposure from malicious packages, including legitimate ones that an attacker takes over:
 
 - **Renovate** (npm only) with a 7-day cooling-off on routine bumps and weekly lockfile maintenance; security PRs skip the cooling-off, and a critical or high advisory gets a promotion right away (Renovate reads the repo's Dependabot alerts, which must stay on, and OSV as a second source for direct dependencies)
 - **`npm ci --ignore-scripts`** in every workflow, the `Dockerfile`, the Docker visual tests, and the Quick Start — no package lifecycle scripts run on install. On Kyle's machine, `ignore-scripts=true` in an untracked `.npmrc` covers `npm install` too
 - **`npm run audit:deps`** — local pre-install audit: lockfile diff, publish-age, dormant-revival detection, and signature verification with a GO / REVIEW / BLOCK verdict
 - **CI gates** — `npm audit signatures`, markdown and code lint, the format check, the unit tests, and the build run on PRs to develop and on pushes to develop
-- **SHA pins** on the Docker base image and every GitHub Action; npm `overrides` pin fixed versions of vulnerable transitive packages
+- **SHA pins** on the Docker base image and every GitHub Action; npm `overrides` pin vulnerable transitive packages to the versions with the fix
 
 Full detail: **[Supply-Chain Security](./docs/operations/supply-chain.md)** · [Dependency Pins](./docs/operations/dependency-pins.md).
 

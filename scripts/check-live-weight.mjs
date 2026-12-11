@@ -2,46 +2,54 @@
 /**
  * Live page weight monitor.
  *
- * Loads the real deployed homepage in a browser and sums the uncompressed
- * (decoded) bytes of every request the page actually makes on a cold
- * load — first-party assets AND third-party resources (analytics, tag
- * managers, etc.) that only exist once the page executes client-side JS.
- * This uses the 512 KiB figure popularized by the 512KB Club as a round-
- * number budget; the club's own FAQ designates DebugBear's Page Size
- * Checker (debugbear.com/test/page-size-checker) as the tool to verify
- * against, and its "Full Size" column (uncompressed) is the metric that
- * matches the club's stated rule — its default "Size" column is transfer
- * bytes and reads much lower. This script gates on decoded bytes to match
- * that Full Size figure. Transfer (compressed) bytes are also reported.
+ * Loads the live homepage in a browser and sums the uncompressed (decoded)
+ * bytes of every request the page actually makes on a cold load —
+ * first-party assets AND third-party resources (analytics, tag managers,
+ * etc.) that only exist once the page executes client-side JS. The budget
+ * borrows the round 512 KiB figure that the 512KB Club popularized; the
+ * club's own FAQ names DebugBear's Page Size Checker
+ * (debugbear.com/test/page-size-checker) as the tool to verify against,
+ * and its "Full Size" column (uncompressed) is the metric that matches the
+ * club's stated rule — its default "Size" column shows transfer bytes and
+ * reads much lower. This script gates on decoded bytes to match that Full
+ * Size figure, and it reports transfer (compressed) bytes beside them.
  *
  * Playwright's Chromium — headless or headed — does not organically fetch
- * favicon/manifest-icon links the way DebugBear's own test does (confirmed
- * empirically: neither mode requested favicon.ico, apple-touch-icon.png,
- * site.webmanifest, or the manifest's icon files during a real cold load
- * of this site). Rather than depend on unreliable browser-internal
- * heuristics to coax those fetches, collectDeclaredIconResources() fetches
- * favicon.ico, the manifest file, and only the smallest manifest icon —
- * matching (by manual comparison) what DebugBear's own real-browser test
- * captured for this site, rather than exhaustively counting every declared
- * icon variant (apple-touch-icon, alternate favicon sizes, every manifest
- * size), which real page loads don't actually fetch.
+ * favicon/manifest-icon links the way DebugBear's own test does. A test
+ * run in each mode showed it: neither requested favicon.ico,
+ * apple-touch-icon.png, site.webmanifest, or the manifest's icon files
+ * during a real cold load of this site. Rather than depend on unreliable
+ * browser-internal heuristics to coax those fetches,
+ * collectDeclaredIconResources() fetches favicon.ico, the manifest file,
+ * and only the smallest manifest icon. A side-by-side comparison showed
+ * that DebugBear's own real-browser test captured those three for this
+ * site, and no other declared icon variant (apple-touch-icon, alternate
+ * favicon sizes, and every other manifest size), since real page loads
+ * don't fetch them.
  *
- * Unlike scripts/check-size.mjs (removed), this is NOT a build-time gate —
- * it can only run against a live, deployed site, so it's a nightly,
- * non-blocking monitor (see .github/workflows/weightwatch.yml) that opens
- * a tracking issue when the site drifts over budget.
+ * Unlike scripts/check-size.mjs, which no longer exists, this is NOT
+ * a build-time gate — it can only run against the live site, so it's a
+ * nightly, non-blocking monitor (see .github/workflows/weightwatch.yml).
+ * The workflow opens a tracking issue when the site drifts over budget,
+ * and another when it can't reach production (exit code 3 below).
  *
- * Known limitation: the CDP Network session is attached to the main page
- * target only. Requests issued by site-isolated cross-origin iframes
- * (OOPIFs) and by service/dedicated workers run on separate targets and
- * are not counted. Current third-party load (GTM, Cloudflare Insights)
- * executes in the main frame, so the gap is expected to be small.
+ * Known limitation: the script attaches its CDP Network session to the
+ * main page target only. Site-isolated cross-origin iframes (OOPIFs) and
+ * service or dedicated workers run on separate targets, and the script
+ * doesn't count their requests. Current third-party load (GTM, Cloudflare
+ * Insights) executes in the main frame, so the gap should stay small.
  *
  * Usage:
  *   node scripts/check-live-weight.mjs [--url=<url>] [--budget=<bytes>]
  *
  * Exit codes:
- *   0 = within budget, 1 = over budget, 2 = usage/environment error.
+ *   0 = within budget.
+ *   1 = over budget.
+ *   2 = script fault: a bad --url or --budget value, a page that answers but
+ *       doesn't reach its load event within 30 seconds, or any other
+ *       uncaught error.
+ *   3 = unreachable: the request fails (DNS, TLS, or no answer within 30
+ *       seconds), or the final response, after redirects, isn't a 2xx.
  */
 
 import { chromium } from '@playwright/test';
@@ -49,14 +57,39 @@ import { chromium } from '@playwright/test';
 const DEFAULT_URL = 'https://kyle.skrinak.com/';
 const DEFAULT_BUDGET_BYTES = 512 * 1024; // 512 KiB — 512KB Club threshold
 
+const EXIT_FAULT = 2;
+const EXIT_UNREACHABLE = 3;
+
+// collectRequests() throws this when the request for the page fails or its
+// final response isn't a 2xx; main() maps it to EXIT_UNREACHABLE.
+class UnreachableError extends Error {}
+
 function fail(message) {
   console.error(`❌ ${message}`);
-  process.exit(2);
+  process.exit(EXIT_FAULT);
 }
 
 function parseArg(argv, prefix) {
   const arg = argv.find(a => a.startsWith(prefix));
   return arg ? arg.slice(prefix.length) : null;
+}
+
+// Checks --url up front, so a malformed value or a scheme other than http or
+// https exits as a script fault and never reaches the navigation, where it
+// would read as an outage.
+function parseUrl(argv) {
+  const raw = parseArg(argv, '--url=');
+  if (raw === null) return DEFAULT_URL;
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    fail(`Invalid --url value: ${raw} (expected an absolute URL)`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    fail(`Invalid --url value: ${raw} (expected an http or https URL)`);
+  }
+  return parsed.href;
 }
 
 function parseBudget(argv) {
@@ -77,22 +110,22 @@ function errorMessage(err) {
   return err instanceof Error ? err.message : String(err);
 }
 
-// Scoped to match what DebugBear's real-browser Page Size Checker actually
-// captured for this site (verified manually): favicon.ico, the manifest
-// file itself, and only the smallest manifest icon — not every declared
-// variant. Real browsers pick one "best" icon per purpose rather than
-// fetching apple-touch-icon.png, alternate favicon sizes, or every manifest
-// icon size; counting all of them (an earlier version of this function)
-// overshoots what any real page load actually costs.
+// This function collects what DebugBear's real-browser Page Size Checker
+// captured for this site, as a side-by-side comparison showed: favicon.ico,
+// the manifest file itself, and only the smallest manifest icon — not every
+// declared variant. Real browsers pick one "best" icon per purpose rather
+// than fetching apple-touch-icon.png, alternate favicon sizes, or every
+// manifest icon size; counting all of them (an earlier version of this
+// function) overshoots what any real page load actually costs.
 //
 // The measurement fetch below lets the server negotiate its normal
 // encoding (gzip/br) rather than forcing identity, so Content-Length
 // reflects the real transfer size — forcing identity would make transfer
 // size equal decoded size for these entries, which isn't representative
-// (matters for site.webmanifest; negligible for already-compressed image
-// formats like the favicon/icon files). fetch()'s own arrayBuffer() still
-// transparently decompresses the body, so the decoded byte count is exact
-// regardless of what encoding the server chose.
+// (matters for site.webmanifest; negligible for image formats that already
+// compress their data, like the favicon and icon files). fetch()'s own
+// arrayBuffer() still transparently decompresses the body, so the decoded
+// byte count is exact regardless of what encoding the server chose.
 async function collectDeclaredIconResources(page, alreadyCapturedUrls) {
   const manifestUrl = await page.evaluate(() => {
     const link = document.querySelector('link[rel="manifest"]');
@@ -154,7 +187,7 @@ async function collectDeclaredIconResources(page, alreadyCapturedUrls) {
 // Uses the CDP Network domain directly (not response.headers()['content-length'],
 // which is frequently absent over HTTP/2 or chunked transfer-encoding). Network.dataReceived
 // accumulates decoded (uncompressed) body bytes per request; Network.loadingFinished reports
-// encodedDataLength, the transfer (compressed) bytes actually received on the wire.
+// encodedDataLength, the transfer (compressed) bytes that actually crossed the wire.
 async function collectRequests(url) {
   const browser = await chromium.launch();
   const requestMeta = new Map(); // requestId -> { url, type }
@@ -185,7 +218,24 @@ async function collectRequests(url) {
       finishedRequestIds.add(event.requestId);
     });
 
-    await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+    // goto() resolves at commit with the final response after redirects, so
+    // the script can tell an outage (no response, or a status outside 2xx)
+    // from a page that answers but never finishes loading. goto() doesn't
+    // throw on an HTTP error status, so the status check covers that case.
+    let response;
+    try {
+      response = await page.goto(url, { waitUntil: 'commit', timeout: 30_000 });
+    } catch (err) {
+      throw new UnreachableError(errorMessage(err));
+    }
+    if (!response) throw new Error(`page.goto() returned no response for ${url}`);
+    const status = response.status();
+    if (status < 200 || status > 299) {
+      // HTTP/2 responses carry no reason phrase, so statusText() can be empty.
+      const reason = response.statusText() ? ` ${response.statusText()}` : '';
+      throw new UnreachableError(`HTTP ${status}${reason} from ${response.url()}`);
+    }
+    await page.waitForLoadState('load', { timeout: 30_000 });
     // Late-firing analytics/tag-manager beacons can land after load.
     await page.waitForTimeout(5_000);
 
@@ -230,13 +280,17 @@ function aggregateByUrl(entries) {
 
 async function main() {
   const argv = process.argv.slice(2);
-  const url = parseArg(argv, '--url=') ?? DEFAULT_URL;
+  const url = parseUrl(argv);
   const budget = parseBudget(argv);
 
   let entries;
   try {
     entries = await collectRequests(url);
   } catch (err) {
+    if (err instanceof UnreachableError) {
+      console.error(`❌ Unreachable: ${url}: ${err.message}`);
+      process.exit(EXIT_UNREACHABLE);
+    }
     fail(`Failed to load ${url}: ${errorMessage(err)}`);
   }
 

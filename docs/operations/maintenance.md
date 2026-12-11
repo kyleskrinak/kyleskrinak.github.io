@@ -15,12 +15,13 @@ flowchart LR
   CV -- yes --> PN["promotion PR right away"]
   CV -- no --> NX["next promotion"]
   M1["nightly linkwatch: link check fails"] --> IS["tracking issue"]
-  M2["nightly weightwatch: production over budget"] --> IS
-  IS --> TR["Kyle triages on the notice; a session fixes it on his ask; Kyle closes the issue"]
-  M3["a linkwatch or weightwatch run fails any other way: a step before the check, or any weightwatch error"] --> FN["GitHub's failed-run notice, with no issue comment"]
-  FN --> PU{"production unreachable?"}
+  M2["nightly weightwatch: production over budget or unreachable"] --> IS
+  IS --> PU{"production unreachable?"}
   PU -- yes --> CF["Kyle checks the CloudFront distribution and the latest production-deploy run"]
-  PU -- no --> FT["Kyle triages on the notice; a session fixes the cause on his ask"]
+  CF --> TR
+  PU -- no --> TR["Kyle triages on the notice; a session fixes it on his ask; Kyle closes the issue"]
+  M3["a linkwatch or weightwatch run fails any other way: a step before the check fails, or weightwatch hits another error, such as a home page that answers but never finishes loading"] --> FN["GitHub's failed-run notice, with no issue comment"]
+  FN --> FT["Kyle triages on the notice; a session fixes the cause on his ask"]
 ```
 
 ## Audits
@@ -53,7 +54,7 @@ flowchart LR
 These run without anyone starting them:
 
 - **`linkwatch.yml`** (nightly): builds the site, runs the [two-tier link check](../link-checking.md), and opens or updates a tracking issue when the link check fails.
-- **`weightwatch.yml`** (nightly): measures production's page weight against a 512 KiB budget, and opens or updates a tracking issue when the site goes over. When it can't reach production, or hits any other error, the run fails and opens no issue.
+- **`weightwatch.yml`** (nightly): measures production's page weight against a 512 KiB budget. It opens or updates the "Live page weight report" issue when the site goes over, and the "Production unreachable" issue when the home page doesn't answer or answers with a status outside 2xx. Any other error fails the run, which then opens no issue. A manual dispatch can set another page or budget, to test either issue.
 - **`maintenance-reminder.yml`** (the 1st of each month): opens the monthly maintenance issue, which copies the [Monthly](#monthly) list as checkboxes. In January, April, July, and October it also opens the quarterly maintenance issue from the [Quarterly](#quarterly) list. It skips a list whose issue for the period is still open, and fails when it can't find the list's heading. A failed run opens no issue for the list it missed, so GitHub's failed-run notice gives the only signal; after any fix reaches main, Kyle dispatches the workflow for each missed list.
 - **`resume-review-reminder.yml`** (first Monday of January, April, July, and October): opens the quarterly resume review issue.
 - **Renovate** (Mondays before 9am ET): opens dependency PRs to `develop`, plus the weekly lock file maintenance PR. Security PRs skip the 7-day minimum age and the Monday window. See [Supply-Chain Security](./supply-chain.md#automated-updates--renovate).
@@ -152,8 +153,8 @@ aws route53 list-resource-record-sets --hosted-zone-id "$Z" --query "ResourceRec
 ## When Something Breaks
 
 - **A change breaks production**: roll back through `develop`, as [If Production Breaks](./gitflow.md#if-production-breaks) describes.
-- **Production unreachable**: a failed weightwatch run is the first sign. Check the CloudFront distribution and the latest production-deploy run; [Deployment Guide: Troubleshooting](./deployment.md#troubleshooting) lists the checks.
-- **A linkwatch or weightwatch issue**: the monitor comments on its issue every night the failure lasts, and it never closes the issue. Kyle triages the issue when its notice arrives, a session fixes it when he asks, and Kyle closes the issue once the fix ships. When the comments stop without a fix and the monitor's nightly runs still succeed, the failure cleared on its own, and Kyle closes the issue then. Each monitor comments only when its check reports a failure: a failed link check, or production over budget. Any other failure ends the run without a comment, and GitHub's failed-run notice then gives the only signal. Those failures include a failed step before the check, such as linkwatch's build, and any weightwatch error, such as an unreachable production.
+- **Production unreachable**: an outage opens two issues. Linkwatch's run, scheduled for 06:23 UTC, opens the "Link check failure report" issue, because each page's canonical URL points at production. Weightwatch's run, scheduled for 06:47 UTC, opens the "Production unreachable" issue. Check the CloudFront distribution and the latest production-deploy run; [Deployment Guide: Troubleshooting](./deployment.md#troubleshooting) lists the checks.
+- **A linkwatch or weightwatch issue**: the monitor comments on its issue every night the failure lasts, and it never closes the issue. Kyle triages the issue when its notice arrives, a session fixes it when he asks, and Kyle closes the issue once the fix ships. When the comments stop without a fix and the monitor's nightly runs still succeed, the failure cleared on its own, and Kyle closes the issue then. Each monitor comments only when its check reports a failure: a failed link check, production over budget, or an unreachable production. Any other failure ends the run without a comment, and GitHub's failed-run notice then gives the only signal. Those failures include a failed step before the check, such as linkwatch's build, and any other weightwatch error, such as a home page that answers but never finishes loading.
 - **A security advisory**: Kyle decides when the Renovate security PR arrives. A critical or high advisory gets a promotion right away, after the audit. A moderate or low one rides the Monday batch.
 - **Lost or broken infrastructure**: git holds the source, and the [AWS Resources](./deployment.md#aws-resources) list says how to recreate each piece.
 
