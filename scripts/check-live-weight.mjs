@@ -45,14 +45,16 @@
  * Exit codes:
  *   0 = within budget.
  *   1 = over budget.
- *   2 = script fault: a bad --url or --budget value, a page that answers but
+ *   2 = script fault: a bad --url or --budget value, a browser fault such as
+ *       a crashed page or an aborted navigation, a page that answers but
  *       doesn't reach its load event within 30 seconds, or any other
  *       uncaught error.
- *   3 = unreachable: the request fails (DNS, TLS, or no answer within 30
- *       seconds), or the final response, after redirects, isn't a 2xx.
+ *   3 = unreachable: the request fails (DNS, connection, TLS, or no answer
+ *       within 30 seconds), or the final response, after redirects, isn't a
+ *       2xx.
  */
 
-import { chromium } from '@playwright/test';
+import { chromium, errors } from '@playwright/test';
 
 const DEFAULT_URL = 'https://kyle.skrinak.com/';
 const DEFAULT_BUDGET_BYTES = 512 * 1024; // 512 KiB — 512KB Club threshold
@@ -108,6 +110,17 @@ function formatKiB(bytes) {
 
 function errorMessage(err) {
   return err instanceof Error ? err.message : String(err);
+}
+
+// Chromium reports a request that fails on the network as net::ERR_<name>:
+// DNS, connection, TLS, and HTTP protocol failures all take that form, and
+// goto() throws a TimeoutError when no response arrives in time. Both mean
+// production didn't answer. net::ERR_ABORTED means the browser dropped the
+// navigation itself, as it does for a download or a 204 response, and a
+// crashed or closed page throws an error of its own; neither shows an outage.
+function isNetworkFailure(err) {
+  if (err instanceof errors.TimeoutError) return true;
+  return /net::ERR_(?!ABORTED\b)[A-Z0-9_]+/.test(errorMessage(err));
 }
 
 // This function collects what DebugBear's real-browser Page Size Checker
@@ -226,8 +239,12 @@ async function collectRequests(url) {
     try {
       response = await page.goto(url, { waitUntil: 'commit', timeout: 30_000 });
     } catch (err) {
-      throw new UnreachableError(errorMessage(err));
+      if (isNetworkFailure(err)) throw new UnreachableError(errorMessage(err));
+      throw err;
     }
+    // goto() returns null only for about:blank or a hash change on the page
+    // it already shows. A fresh page that opens an http or https URL is
+    // neither, so a null response means a script fault, not an outage.
     if (!response) throw new Error(`page.goto() returned no response for ${url}`);
     const status = response.status();
     if (status < 200 || status > 299) {
