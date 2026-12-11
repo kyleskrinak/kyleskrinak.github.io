@@ -4,7 +4,20 @@ on:
   schedule:
     # Nightly UTC; adjust if you prefer a different time.
     - cron: "47 6 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    # A scheduled run passes neither input, so the script's defaults apply:
+    # the production home page and a 512 KiB budget. A dispatch can override
+    # either one to test the issue step, such as a missing page for the
+    # outage path or a 1-byte budget for the over-budget path.
+    inputs:
+      url:
+        description: "Page to load (blank: the production home page)"
+        required: false
+        type: string
+      budget:
+        description: "Budget in bytes (blank: 512 KiB)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -34,24 +47,38 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
+      # Exit codes (scripts/check-live-weight.mjs): 0 = within budget,
+      # 1 = over budget, 2 = script fault, 3 = production unreachable.
+      # The step passes on 0, 1, and 3, and the next step opens an issue for
+      # 1 and 3. Code 2 or any other code fails the run, and GitHub's
+      # failed-run notice gives the only signal.
       - name: Run live page weight check
         id: check-weight
+        env:
+          WEIGHT_URL: ${{ inputs.url }}
+          WEIGHT_BUDGET: ${{ inputs.budget }}
         run: |
           set +e
-          npm run check:live-weight > weight-report.txt 2>&1
+          args=()
+          if [ -n "$WEIGHT_URL" ]; then args+=("--url=$WEIGHT_URL"); fi
+          if [ -n "$WEIGHT_BUDGET" ]; then args+=("--budget=$WEIGHT_BUDGET"); fi
+          npm run check:live-weight -- "${args[@]}" > weight-report.txt 2>&1
           code=$?
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
           cat weight-report.txt
-          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
-            exit "$code"
-          fi
-          exit 0
+          case "$code" in
+            0|1|3) exit 0 ;;
+            *) exit "$code" ;;
+          esac
 
-      # If the weight check step found the site over budget, create/update
-      # a single tracking issue.
-      - name: Create or update page weight report issue
-        if: steps.check-weight.outputs.exit_code == '1'
+      # Over budget (1) or production unreachable (3): open a tracking issue,
+      # or comment on the open issue with the same title. Each case has its
+      # own title, so an outage and an over-budget report never share an issue.
+      - name: Create or update weightwatch issue
+        if: steps.check-weight.outputs.exit_code == '1' || steps.check-weight.outputs.exit_code == '3'
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          EXIT_CODE: ${{ steps.check-weight.outputs.exit_code }}
         with:
           script: |
             const fs = require('fs');
@@ -60,21 +87,40 @@ jobs:
             if (report.length > 60000) {
               report = report.slice(0, 60000) + '\n... (truncated)';
             }
-            const title = "Live page weight report";
+            const unreachable = process.env.EXIT_CODE === '3';
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const troubleshootingUrl =
+              `${context.serverUrl}/${owner}/${repo}/blob/main/docs/operations/deployment.md#troubleshooting`;
 
-            const body =
-              `Nightly live page weight check found the production homepage over budget.\n\n` +
+            const details =
               `- Workflow run: ${runUrl}\n` +
               `- Branch/ref: ${context.ref}\n` +
               `- Commit: ${context.sha}\n\n` +
-              `Report:\n\`\`\`\n${report}\n\`\`\`\n\n` +
-              `This measures uncompressed bytes (512KB Club methodology) of a cold load of ` +
-              `https://kyle.skrinak.com/, including third-party trackers (Google Tag Manager, ` +
-              `Cloudflare Insights, etc.) that don't exist in the local build output; transfer ` +
-              `bytes are also reported. It is informational only — it does not block deploys.`;
+              `Report:\n\`\`\`\n${report}\n\`\`\`\n\n`;
+
+            let title;
+            let body;
+            if (unreachable) {
+              title = "Production unreachable";
+              body =
+                `Weightwatch couldn't load the page: the request failed, or the final ` +
+                `response wasn't a 2xx status.\n\n` +
+                details +
+                `Check the CloudFront distribution and the latest production-deploy run. ` +
+                `[Deployment Guide: Troubleshooting](${troubleshootingUrl}) lists the checks.`;
+            } else {
+              title = "Live page weight report";
+              body =
+                `Weightwatch found the page over budget.\n\n` +
+                details +
+                `Weightwatch counts the uncompressed bytes of a cold load, the way the ` +
+                `512KB Club measures a page. The count includes third-party trackers ` +
+                `(Google Tag Manager, Cloudflare Insights, and others) that the local ` +
+                `build output lacks, and the report lists transfer bytes beside it. ` +
+                `The check doesn't block a deploy.`;
+            }
 
             // Find an existing open issue with the exact title.
             const issues = await github.paginate(github.rest.issues.listForRepo, {
