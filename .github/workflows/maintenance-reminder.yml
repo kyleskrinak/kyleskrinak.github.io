@@ -108,7 +108,7 @@ jobs:
             node scripts/maintenance-checklist.mjs "$LIST" > "$ITEMS"
 
             {
-              echo "This workflow copied the [$HEADING list]($GUIDE_URL#$LIST) from the Maintenance Guide on $TODAY. Check off each item as you finish it, and close the issue when you finish the list."
+              echo "This workflow copied the [$HEADING list]($GUIDE_URL#$LIST) from the Maintenance Guide on $TODAY. Check off each item as you finish it, post what you found as a comment, and close the issue when you finish the list."
               echo
               cat "$ITEMS"
             } > "$BODY"

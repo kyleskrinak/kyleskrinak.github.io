@@ -41,7 +41,7 @@ flowchart LR
 flowchart LR
   T["maintenance-reminder.yml, the 1st of each month"] --> MI["monthly maintenance issue: the Monthly list"]
   T -- "January, April, July, and October" --> QI["quarterly maintenance issue: the Quarterly list"]
-  MI --> W["Kyle works the list; a session works an item when he asks"]
+  MI --> W["Kyle works the list and posts what he found as comments; a session works an item when he asks"]
   QI --> W
   W --> C["Kyle closes the issue when he finishes the list"]
   T -- "a list it can't copy, or a gh error" --> FR["the run fails: GitHub's failed-run notice, and no issue for that list"]
@@ -58,7 +58,7 @@ These run without anyone starting them:
 - **`resume-review-reminder.yml`** (first Monday of January, April, July, and October): opens the quarterly resume review issue.
 - **Renovate** (Mondays before 9am ET): opens dependency PRs to `develop`, plus the weekly lock file maintenance PR. Security PRs skip the 7-day minimum age and the Monday window. See [Supply-Chain Security](./supply-chain.md#automated-updates--renovate).
 
-Kyle owns each maintenance issue: a session works an item when he asks, and he closes the issue when he finishes the list. [When Something Breaks](#when-something-breaks) covers the linkwatch and weightwatch issues.
+Kyle owns each maintenance issue: a session works an item when he asks, and he closes the issue when he finishes the list. He posts what he found on each item as a comment, which gives the next issue a baseline to compare against. An item with nothing to report, such as a settings check that passes, needs no comment. [When Something Breaks](#when-something-breaks) covers the linkwatch and weightwatch issues.
 
 ## Weekly
 
