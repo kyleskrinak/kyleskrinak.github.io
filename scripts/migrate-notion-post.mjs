@@ -111,7 +111,7 @@ export function plainTextDescription(page) {
 }
 
 // content.config.ts requires `description` (upstream AstroPaper's schema), so
-// a post without one fails the Astro build. main() calls this before the
+// a post without one fails the Astro build. migrate() calls this before the
 // prompt, any download, and any write, so a throw there ends the run before
 // it writes a post that can't build.
 export function requireDescription(page) {
@@ -319,7 +319,7 @@ export async function fetchContentAndImages(notion, pageId) {
 				const webpBuffer = await convertImageBuffer(buffer);
 				const outName = `image-${images.length + 1}.webp`;
 				images.push({ buffer: webpBuffer, name: outName, alt: captionText });
-				// The first image becomes the frontmatter hero (see main()),
+				// The first image becomes the frontmatter hero (see migrate()),
 				// which the post route renders above the body through
 				// PostHero, so a body line for it would show the hero twice.
 				// Later images stay in the body, as in new-post.mjs. The
@@ -352,8 +352,8 @@ export async function fetchContentAndImages(notion, pageId) {
 // date, so a rerun on a later day for the same Notion page would otherwise
 // derive a different slug and silently defeat the check.
 
-async function directoryExistsForSlug(slugStem) {
-	const entries = await readdir(BLOG_DIR).catch(() => []);
+async function directoryExistsForSlug(blogDir, slugStem) {
+	const entries = await readdir(blogDir).catch(() => []);
 	return entries.some(name => {
 		const match = name.match(DATE_PREFIX_RE);
 		return match ? match[2] === slugStem : name === slugStem;
@@ -388,10 +388,33 @@ async function main() {
 	// before any Notion read or filesystem write.
 	const siteUrl = resolveSiteUrl();
 
-	const notion = new Client({ auth: process.env.NOTION_API_TOKEN });
+	await migrate({
+		notion: new Client({ auth: process.env.NOTION_API_TOKEN }),
+		dataSourceId: DATA_SOURCE_ID,
+		siteUrl,
+		root: ROOT,
+		blogDir: BLOG_DIR,
+		ask: confirm,
+	});
+}
 
+// The run after main()'s startup checks. main() passes the Notion client,
+// the terminal prompt, and the repo's paths; the unit tests pass a fake
+// client, a scripted answer, and a temporary directory. postDate defaults to
+// today's Eastern date, captured once per run, because a second
+// todayEasternDate() call could return a different day if the run straddles
+// Eastern midnight and desync the slug from pubDatetime and the Post URL.
+export async function migrate({
+	notion,
+	dataSourceId,
+	siteUrl,
+	root,
+	blogDir,
+	ask,
+	postDate = todayEasternDate(),
+}) {
 	const queryRes = await notion.dataSources.query({
-		data_source_id: DATA_SOURCE_ID,
+		data_source_id: dataSourceId,
 		filter: { property: 'Status', select: { equals: 'ready to post' } },
 		sorts: [{ timestamp: 'created_time', direction: 'ascending' }],
 		page_size: 1,
@@ -409,21 +432,16 @@ async function main() {
 	}
 
 	const slugStem = slugifyStr(title);
-	// Capture the Eastern date once and reuse it everywhere below — calling
-	// todayEasternDate() again later could return a different day if the run
-	// straddles Eastern midnight, desyncing the slug from pubDatetime and the
-	// Post URL.
-	const postDate = todayEasternDate();
 	const slug = `${postDate}-${slugStem}`;
 	if (!SLUG_RE.test(slugStem)) {
 		throw new Error(`Derived slug "${slug}" is invalid after slugifying title "${title}".`);
 	}
-	const postDir = join(BLOG_DIR, slug);
-	const relDir = `${relative(ROOT, postDir)}/`;
+	const postDir = join(blogDir, slug);
+	const relDir = `${relative(root, postDir)}/`;
 	const postUrl = `${siteUrl}/posts/${slug}/`;
 
 	// Each guard stops a second migration of the same page.
-	if (await directoryExistsForSlug(slugStem)) {
+	if (await directoryExistsForSlug(blogDir, slugStem)) {
 		console.log(`src/content/posts/ already holds a directory for "${slugStem}", so the run stops. Delete that directory to migrate the page again.`);
 		return;
 	}
@@ -447,7 +465,7 @@ async function main() {
 		`  URL:         ${postUrl}`,
 		'',
 	].join('\n'));
-	if (!(await confirm('Migrate this page? [y/N] '))) {
+	if (!(await ask('Migrate this page? [y/N] '))) {
 		console.log('Stopped. The run changed nothing in the repo or in Notion.');
 		return;
 	}
@@ -479,7 +497,7 @@ async function main() {
 
 		const fm = stringifyYaml(frontmatter);
 		const indexPath = await writePostIndex(dir, fm, `\n${markdown}`);
-		console.log(`Created ${relative(ROOT, indexPath)}`);
+		console.log(`Created ${relative(root, indexPath)}`);
 	});
 
 	// The post directory exists from here on. When the update fails, the
@@ -510,8 +528,9 @@ async function main() {
 }
 
 // Run main() only when Node runs this file directly, so other modules (e.g.
-// tests/unit/migrate-notion-post.test.mjs) can import the pure functions
-// above without instantiating the Notion client or exiting the process.
+// tests/unit/migrate-notion-post.test.mjs) can import the functions above,
+// migrate() included, without creating the Notion client or exiting the
+// process.
 if (isEntryPoint(import.meta.url)) {
 	main().catch(err => {
 		console.error(err.stack || err.message || err);
