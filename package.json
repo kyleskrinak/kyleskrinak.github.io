@@ -17,7 +17,6 @@
     "check:live-weight": "node scripts/check-live-weight.mjs",
     "new-post": "node scripts/new-post.mjs",
     "migrate-notion-post": "node scripts/migrate-notion-post.mjs",
-    "notion-writeback": "node scripts/notion-writeback.mjs",
     "resume:variant": "node scripts/build-resume-variant.mjs",
     "archive:pdf": "node scripts/build-archive-pdf.mjs",
     "archive:presentations": "node scripts/build-presentations-pdf.mjs",
