@@ -50,6 +50,6 @@ npm run test:console
 
 **Solutions**:
 1. Check workflow logs in Actions tab
-2. Verify the Cloudflare analytics token (the `secrets-check.yml` workflow checks that the secret holds a value)
+2. If the deploy stopped at "Check Cloudflare production token presence," set the `CLOUDFLARE_TOKEN_PROD` repo secret ([Deployment Guide: GitHub Repository Configuration](./deployment.md#github-repository-configuration))
 3. Check AWS credentials and permissions
 4. See [Deployment Guide](./deployment.md#troubleshooting)

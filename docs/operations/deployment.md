@@ -18,7 +18,7 @@ This document describes how kyle.skrinak.com deploys, the AWS resources and GitH
 5. It invalidates the CloudFront path `/`.
 6. The site is live at https://kyle.skrinak.com/.
 
-The workflow logs whether the Cloudflare token has a value, and it deploys either way.
+The deploy stops before the build when the `CLOUDFLARE_TOKEN_PROD` secret holds no value, because `config/registry.mjs` marks the analytics token required in production.
 
 ### Cache Headers
 
@@ -120,22 +120,12 @@ Settings → Secrets and variables → Actions holds both tables below. GitHub d
 **Repository Secrets**:
 | Secret Name | Read by | Value |
 |-------------|---------|-------|
-| `CLOUDFLARE_TOKEN_PROD` | `production-deploy.yml` (as `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`), `secrets-check.yml` | Cloudflare Web Analytics token |
+| `CLOUDFLARE_TOKEN_PROD` | `production-deploy.yml` (as `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`) | Cloudflare Web Analytics token |
 | `NOTION_API_TOKEN` | `notion-migrate.yml` | Notion integration token |
 
 GitHub supplies `GITHUB_TOKEN` to every run; it needs no entry.
 
-### Verifying Secrets Configuration
-
-Use the manual **secrets-check.yml** workflow to confirm that the repo holds the Cloudflare token:
-
-```bash
-# Via GitHub UI: Actions → Secrets Check → Run workflow
-# Or via gh CLI:
-gh workflow run secrets-check.yml
-```
-
-This workflow checks the production Cloudflare Analytics token without exposing its value.
+`production-deploy.yml` stops before the build when `CLOUDFLARE_TOKEN_PROD` holds no value, and `gh secret list` shows which secrets the repo holds, without their values.
 
 ## Environment Variables
 
