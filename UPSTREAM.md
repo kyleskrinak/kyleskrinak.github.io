@@ -77,7 +77,7 @@ Git still records a reverted merge as merged, so if someone reverts an update's 
 | `tsconfig.json` | `"types": ["node"]` | `Buffer` in the OG routes and `node:` modules in site code; TypeScript 6 no longer loads `@types/*` on its own |
 | `package.json` | npm, the site's `name`, `version`, scripts, and dependencies; no `@astrojs/sitemap` | Rule 4; the sitemap row above |
 | `README.md`, `.gitignore`, `CHANGELOG.md`, `Dockerfile`, `.dockerignore`, and `.vscode/extensions.json` | The site's own files | Rules 4 and 5 |
-| `src/content.config.ts` | Site-only post fields (hero image, alt, caption, crop position, categories, source, and toc), hero format rules and required alt text, and the resume's `pages` fields | Site-only features |
+| `src/content.config.ts` | Site-only post fields (hero image, alt, caption, crop position, categories, and source), hero format rules and required alt text, and the resume's `pages` fields | Site-only features |
 | `src/i18n/lang/en.ts` | "Revised on" | Rule 3 |
 | `src/utils/getSortedPosts.ts` | Sorts by `pubDatetime`, not `modDatetime ?? pubDatetime` | Kyle, 2026-11-03: a revision never moves a post |
 | `src/pages/rss.xml.ts` | Item date is `pubDatetime` | Kyle, 2026-11-03: a revision never re-dates a feed item |
@@ -87,7 +87,6 @@ Git still records a reverted merge as merged, so if someone reverts an update's 
 | `src/pages/robots.txt.ts` | `robots.txt` names `/sitemap.xml` | The sitemap row above |
 | `src/layouts/Layout.astro` | `<SiteHead />` (favicons, manifest, `rel="me"`, noindex, and `WebPage` JSON-LD on every page but a post), the Cloudflare beacon, trailing-slash canonicals, `rel="sitemap"` to `/sitemap.xml`, and no `favicon.svg` link | Site-only features (`WebPage` JSON-LD: 5e70a37); rule 5 for the favicon |
 | `src/layouts/Layout.astro`, `src/layouts/PostLayout.astro` | One `og:type` per page, from Layout's `ogType` prop; PostLayout passes `"article"` in place of a second `og:type` tag in the head slot | Open Graph gives the first of two tags preference, so upstream's post pages read as `website`; develop emitted one tag (5e70a37) |
-| `src/layouts/PostLayout.astro` | Escapes `<` in the JSON-LD | A title containing `</script>` can't end the block |
 | `src/components/Header.astro` | About dropdown and Presentations link (`HeaderSiteNav`); the skip link moves with a transform, not `top` (cdaf43c) | Site-only pages; Lighthouse non-composited animation |
 | `src/components/Breadcrumb.astro` | Underlined links (4fc1c51) | Lighthouse accessibility: links must not rely on color alone |
 | `src/components/Footer.astro` | The h-card; the "Social Links:" label (70a5e40) | Microformats; the site's wording |
@@ -99,6 +98,7 @@ Git still records a reverted merge as merged, so if someone reverts an update's 
 | `src/pages/posts/[...slug]/index.astro` | Hero image, a hero ahead of the dynamic OG card, h-entry classes and identity, reading time, reply by email, and the heading anchors' `aria-label` (455c6e4) | Site-only features; the anchor's only child is `aria-hidden` |
 | `src/pages/posts/[...slug]/_components/ShareLinks.astro` | `<NativeShare />`, the native Web Share button (f452f5b, #64), ahead of the network links; the button percent-encodes the page URL (70a5e40) | Kyle, 2026-11-03; the URL's own query string and fragment stay inside the share parameter |
 | `src/pages/posts/[...slug]/_components/AdjacentPostNav.astro` | Prev/next titles in `text-accent`, not `text-accent/85` (4fc1c51) | Kyle, 2026-11-04: upstream's `/85` measures 4.12:1 dark and 4.15:1 light; WCAG AA needs 4.5:1 |
+| `src/pages/posts/[...slug]/_components/BackToTopButton.astro` | Without the Popover API, the floating button drops its TOC attributes and label and scrolls to the top | Upstream's CSS hides the TOC panel in those browsers, such as Safari before 17, which leaves the button inert |
 | `src/pages/og.png.ts`, `src/pages/posts/[...slug]/index.png.ts` | The site's card designs (`src/utils/og-templates/`), which use IBM Plex Mono | Rule 3 |
 | `src/styles/global.css` | `.card-row` styles | The `:::cards` directive |
 | `src/styles/global.css` | Callout title text in the foreground color; the icon keeps the callout color | Kyle, 2026-11-04: the obsidian theme's note title measures 3.32:1 dark and 4.25:1 light; WCAG AA needs 4.5:1 |

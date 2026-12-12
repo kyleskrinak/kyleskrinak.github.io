@@ -39,9 +39,9 @@
 }
 
 /* SITE-OVERRIDE: card rows for the remark-cards :::cards directive. */
-/* Card rows (remark-cards :::cards directive).
-   Unlayered on purpose: beats the @layer base .app-prose overrides in
-   typography.css (img border/margins, h3 spacing) without !important. */
+/* These rules sit outside any cascade layer, so they beat the @layer base
+   .app-prose rules in typography.css (the img border and margins, and the
+   paragraph spacing) without !important. */
 .card-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -59,11 +59,20 @@
   aspect-ratio: 1;
   object-fit: cover;
   margin: 0 0 0.75rem;
-  border: 0; /* .app-prose img has a border; not wanted inside a bordered card */
+  border: 0; /* .app-prose img has a border, which a bordered card doesn't need */
   border-radius: 0.25rem;
 }
-.card-row .card :is(h3, p, ul, ol, blockquote) {
+.card-row .card :is(p, ul, ol, blockquote) {
   margin-block: 0.375rem;
+}
+/* remark-cards renders a card title as <p class="card-title">, which keeps it
+   out of the post's table of contents. These values copy the .app-prose h3
+   look: Tailwind Typography's h3 size, weight, and line height, in italic. */
+.card-row .card .card-title {
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.6;
+  font-style: italic;
 }
 .card-row .card blockquote {
   border-inline-start: none;
