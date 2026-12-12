@@ -182,7 +182,7 @@ run_in_docker() {
 
   local playwright_version
   playwright_version=$(node -p "require('./node_modules/@playwright/test/package.json').version" 2>/dev/null) || {
-    echo "Could not read @playwright/test version from node_modules. Run 'npm ci' first." >&2
+    echo "Could not read @playwright/test version from node_modules. Run 'npm ci --ignore-scripts' first." >&2
     exit 1
   }
 

@@ -25,8 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     # 25 min: 3 audit attempts, each with a hard 300s cap (timeout(1) wall-clock cap
     # per attempt), plus 90s of backoff sleeps is ~16.5 min; the rest is headroom for
-    # checkout/setup + npm ci, so a cold cache can't turn the outage skip below
-    # into a job-timeout hard fail.
+    # checkout/setup + npm ci --ignore-scripts, so a cold cache can't turn the
+    # outage skip below into a job-timeout hard fail.
     timeout-minutes: 25
 
     steps:
@@ -116,5 +116,5 @@ jobs:
               sleep $((attempt * 30))
             fi
           done
-          echo "::warning::npm audit signatures did not complete after 3 attempts (last exit $rc — registry outage or attempt timeout) — signature verification skipped"
-          echo "⚠️ npm audit signatures skipped: did not complete after 3 attempts (last exit $rc — registry outage or attempt timeout)" >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::npm audit signatures did not complete after 3 attempts (last exit $rc — registry outage or attempt timeout) — skipping signature verification"
+          echo "⚠️ The step skipped npm audit signatures: it did not complete after 3 attempts (last exit $rc — registry outage or attempt timeout)" >> "$GITHUB_STEP_SUMMARY"
