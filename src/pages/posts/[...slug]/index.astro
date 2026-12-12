@@ -14,8 +14,9 @@ import ShareLinks from "./_components/ShareLinks.astro";
 import BackButton from "./_components/BackButton.astro";
 import BackToTopButton from "./_components/BackToTopButton.astro";
 import AdjacentPostNav from "./_components/AdjacentPostNav.astro";
+import PostToc from "./_components/PostToc.astro";
 import config from "@/config";
-// SITE-OVERRIDE: hero image, h-entry identity, reading time and reply by email.
+// SITE-OVERRIDE: hero image, h-entry identity, reading time, and reply by email.
 import PostHero from "@/components/PostHero.astro";
 import PostIdentity from "@/components/PostIdentity.astro";
 import ReadingTime from "@/components/ReadingTime.astro";
@@ -77,12 +78,14 @@ const {
   timezone,
   tags,
   hideEditPost,
+  hideToc,
 } = post.data;
 
 // SITE-OVERRIDE: hero fields from the site's post schema.
 const { image, alt, caption, imagePosition } = post.data;
 
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+const tocHeadings = config.features.toc && !hideToc ? headings : [];
 
 let ogImageUrl: string | undefined;
 
@@ -108,7 +111,7 @@ const ogImage = ogImageUrl
   ? new URL(ogImageUrl, Astro.url.origin).href
   : undefined;
 
-// SITE-OVERRIDE: h-entry microformat classes on main, the title and the article.
+// SITE-OVERRIDE: h-entry microformat classes on main, the title, and the article.
 const mfEntry = "h-entry";
 const mfName = "p-name";
 const mfContent = "e-content";
@@ -167,29 +170,39 @@ const mfContent = "e-content";
     {/* SITE-OVERRIDE: hero image. */}
     {image && <PostHero {image} {alt} {caption} {imagePosition} />}
 
-    <article
-      id="article"
-      class:list={[
-        mfContent,
-        "mt-8 w-full",
-        "app-prose max-w-app",
-        "prose-pre:bg-(--shiki-light-bg) dark:prose-pre:bg-(--shiki-dark-bg)",
-      ]}
-    >
-      <Content />
-    </article>
+    <div class="post-body mt-8">
+      <PostToc headings={tocHeadings} />
+      <article
+        id="article"
+        class:list={[
+          mfContent,
+          "w-full",
+          "app-prose max-w-app",
+          "prose-pre:bg-(--shiki-light-bg) dark:prose-pre:bg-(--shiki-dark-bg)",
+        ]}
+      >
+        <Content />
+      </article>
+    </div>
 
     <hr class="my-8 border-dashed" />
 
-    <EditPost class="sm:hidden" {hideEditPost} {post} />
+    <BackToTopButton headings={tocHeadings} />
 
-    <BackToTopButton />
+    <div class="sm:my-8 sm:flex sm:items-start sm:justify-between sm:gap-8">
+      <div class="mt-4 mb-8 flex items-start justify-between gap-4 sm:my-0">
+        <ul class="flex flex-wrap gap-4">
+          {
+            tags.map(tag => (
+              <Tag tag={slugifyStr(tag)} tagName={tag} size="sm" />
+            ))
+          }
+        </ul>
+        <EditPost class="flex-none sm:hidden" {hideEditPost} {post} />
+      </div>
 
-    <ul class="mt-4 mb-8 flex flex-wrap gap-4 sm:my-8">
-      {tags.map(tag => <Tag tag={slugifyStr(tag)} tagName={tag} size="sm" />)}
-    </ul>
-
-    <ShareLinks />
+      <ShareLinks />
+    </div>
 
     {/* SITE-OVERRIDE: reply by email. */}
     <ReplyViaEmail {title} />
@@ -236,7 +249,7 @@ const mfContent = "e-content";
 
   function addHeadingLinks() {
     const headings = Array.from(
-      document.querySelectorAll("h2, h3, h4, h5, h6")
+      document.querySelectorAll("#article :is(h2, h3, h4, h5, h6)")
     );
     for (const heading of headings) {
       heading.classList.add("group");
