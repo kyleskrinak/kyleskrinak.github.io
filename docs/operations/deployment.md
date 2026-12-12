@@ -24,8 +24,8 @@ The deploy stops before the build when the `CLOUDFLARE_TOKEN_PROD` secret holds 
 
 The S3 sync sets two cache tiers:
 
-- **`_astro/` and `pagefind/`**: 1 year with the `immutable` flag. The build versions the `_astro/` file names and Pagefind's `.pf_meta`, index, and fragment file names. `pagefind.js`, `pagefind-entry.json`, the `wasm.*.pagefind` files, and Pagefind's UI, worker, and highlight files keep fixed names under the same header, and the `/` invalidation doesn't reach them.
-- **Everything else**, HTML and any JS or CSS outside `_astro/`: 5 minutes (`max-age=300`). The resume's `.docx` and `.txt` get the same header, with an explicit Content-Type.
+- **`_astro/` and Pagefind's hashed files**: 1 year with the `immutable` flag. The build puts a content hash in the names of the `_astro/` files and of Pagefind's `.pf_meta`, `fragment/`, and `index/` files, so changed content always arrives under a new name.
+- **Everything else**, HTML and any JS or CSS outside `_astro/`: 5 minutes (`max-age=300`). This tier holds Pagefind's fixed-name files: `pagefind-entry.json`, `pagefind.js`, the `wasm.*.pagefind` files, and Pagefind's UI, worker, and highlight files. `pagefind-entry.json` names the current build's hashed files, and the deploy deletes the previous build's, so a year-long cache on the entry could send search to files that no longer exist. The resume's `.docx` and `.txt` get the same header, with an explicit Content-Type.
 
 The invalidation covers `/` only; every other page relies on its 5-minute `max-age`.
 
@@ -214,7 +214,7 @@ See also:
 
 **Check**:
 1. Verify search assets exist: `aws s3 ls s3://kyle.skrinak.com/pagefind/`
-2. Check that the metadata file the live `pagefind-entry.json` names exists. The deploy's `--delete` removes the previous build's hashed files, while browsers and CloudFront can hold an old `pagefind-entry.json` for up to a year (see [Cache Headers](#cache-headers)). Read `languages.en.hash` from `curl -s https://kyle.skrinak.com/pagefind/pagefind-entry.json`; the value already carries its `en_` prefix. Then `curl -sI https://kyle.skrinak.com/pagefind/pagefind.<hash>.pf_meta` should return 200.
+2. Check that the metadata file the live `pagefind-entry.json` names exists. Read `languages.en.hash` from `curl -s https://kyle.skrinak.com/pagefind/pagefind-entry.json`; the value already carries its `en_` prefix. Then `curl -sI https://kyle.skrinak.com/pagefind/pagefind.<hash>.pf_meta` should return 200. The deploy's first sync deletes the previous build's hashed files, its second sync uploads the new `pagefind-entry.json`, and CloudFront can serve the old entry for up to 5 minutes after that (see [Cache Headers](#cache-headers)). A 404 that lasts longer means the deploy failed between the two syncs, or the entry still carries the 1-year header: `curl -sI` on the entry should show `max-age=300`. A manual dispatch of the deploy from `main` uploads the entry again, and a CloudFront invalidation of `/pagefind/*` clears an entry with the old header.
 3. Check the browser console for errors
 
 **Reference**: [Build & Configuration Guide](./build-configuration.md#pagefind)

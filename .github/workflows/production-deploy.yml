@@ -144,7 +144,14 @@ jobs:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/${{ vars.AWS_DEPLOY_ROLE }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      # Step 1: push long-lived assets first
+      # Step 1: push the files whose names change with their content first:
+      # _astro/ and Pagefind's hashed metadata, fragment, and index files.
+      # Step 2 gives Pagefind's fixed-name files (pagefind-entry.json,
+      # pagefind.js, the wasm files, and the UI, worker, and highlight files)
+      # the short cache, because a new build or a Pagefind upgrade can change
+      # them under the same name, and the CloudFront invalidation covers `/`
+      # only. A file that a later Pagefind release adds under a fixed name
+      # matches none of the patterns below, so it gets the short cache too.
       - name: Sync assets to S3 (1y immutable)
         run: |
           aws s3 sync "dist/" "s3://${{ vars.AWS_S3_BUCKET }}/" \
@@ -152,11 +159,15 @@ jobs:
             --only-show-errors \
             --exclude "*" \
             --include "_astro/*" \
-            --include "pagefind/*" \
+            --include "pagefind/*.pf_meta" \
+            --include "pagefind/fragment/*" \
+            --include "pagefind/index/*" \
             --cache-control "max-age=31536000,public,immutable"
 
-      # Step 2: push everything else (HTML + non-asset files) with a short cache
-      # Excluding assets prevents this step from overwriting the long-lived headers from step 1.
+      # Step 2: push everything else (HTML, Pagefind's fixed-name files, and
+      # the other non-asset files) with a short cache.
+      # Excluding step 1's patterns keeps this step from overwriting step 1's
+      # long-lived headers, so the two lists must name the same patterns.
       # The sync leaves out the resume's .docx and .txt too, and the cp commands
       # after it copy them with an explicit Content-Type: the CLI guesses types
       # from the runner's mime table, which can label a .docx
@@ -168,7 +179,9 @@ jobs:
             --delete \
             --only-show-errors \
             --exclude "_astro/*" \
-            --exclude "pagefind/*" \
+            --exclude "pagefind/*.pf_meta" \
+            --exclude "pagefind/fragment/*" \
+            --exclude "pagefind/index/*" \
             --exclude "resume/kyle-skrinak-resume.docx" \
             --exclude "resume/kyle-skrinak-resume.txt" \
             --cache-control "max-age=300,public"
