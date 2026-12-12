@@ -60,13 +60,13 @@ The same maintainer (`amitgupta`, NaturalIntelligence) co-releases `fast-xml-bui
 3. For each advisory in the table above, check if a newer non-vulnerable version exists. If so, consider bumping the pin (preferring the oldest still-fixed version).
 4. Run `npm audit` to see whether new advisories have surfaced, and add an override for each new advisory that needs one.
 5. Run `npm audit signatures` to confirm registry signature integrity.
-6. After any bump: `npm install`, `npm run build`, `npm run check:links`, and `npm run test:visual:docker`.
+6. After any bump: `npm install --ignore-scripts`, `npm run build`, `npm run check:links`, and `npm run test:visual:docker`.
 7. Re-evaluate the deferred `yaml` chain — when `@astrojs/check` ships a release that no longer pulls the vulnerable `yaml-language-server`, drop the deferral and update.
 8. Re-check the TypeScript hold: run `npm view typescript-eslint peerDependencies` and `npm view @astrojs/check peerDependencies`. When both admit `typescript` 7, follow [Held direct dependencies](#held-direct-dependencies).
 9. Review the CI and build pins outside Renovate (GitHub Action SHAs and the Docker base image) — Renovate skips them, and they don't update themselves. See [Supply-Chain Security → Manual pins](./supply-chain.md#manual-pins-outside-renovate).
 
 ### When to remove a pin
-Remove a pin once the dependency tree resolves to a non-vulnerable version on its own (i.e., a parent package upgraded its dependency range). Verify by temporarily removing the override and running `npm install`, then `npm audit`. If audit stays clean, the pin is no longer load-bearing.
+Remove a pin once the dependency tree resolves to a non-vulnerable version on its own (i.e., a parent package upgraded its dependency range). Verify by temporarily removing the override and running `npm install --ignore-scripts`, then `npm audit`. If audit stays clean, the pin is no longer load-bearing.
 
 ### Supply-chain hygiene in these pins
 - `overrides` instead of `npm audit fix` — avoids pulling in unrelated fresh releases.

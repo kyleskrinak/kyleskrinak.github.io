@@ -2,8 +2,8 @@
 /**
  * Supply-chain audit helper for npm dependency bumps.
  *
- * One command bundles the manual hygiene playbook used to inspect a dep change
- * before letting any of its code run. Designed to be invoked BEFORE `npm install`
+ * One command bundles the manual hygiene playbook that inspects a dep change
+ * before any of its code runs. Run it BEFORE `npm install --ignore-scripts`
  * for a dependency bump — it runs lockfile-only updates, inspects the would-be
  * delta, checks publish age, verifies signatures, and emits a GO/REVIEW/BLOCK
  * recommendation.
@@ -11,7 +11,7 @@
  * Usage:
  *   audit:deps                            Audit pending package.json / lockfile changes
  *                                         in the working tree. Useful after editing
- *                                         package.json but before `npm install`.
+ *                                         package.json but before `npm install --ignore-scripts`.
  *   audit:deps --package <spec>           Treat <spec> (e.g. "dayjs@1.11.21") as the
  *   audit:deps -p <spec>                  target bump. Snapshots package.json + lockfile,
  *   audit:deps <spec>                     runs `npm install <spec> --package-lock-only --ignore-scripts`
@@ -195,7 +195,7 @@ function readWorkingLockfile() {
 	}
 }
 
-// CLI entry — only runs when invoked directly, not when imported by tests.
+// CLI entry — runs only when node runs this file directly, not when a test imports it.
 if (isEntryPoint(import.meta.url)) {
 	const args = process.argv.slice(2);
 	let pkgSpec = null;
@@ -249,8 +249,8 @@ if (isEntryPoint(import.meta.url)) {
 
 	const flags = [];
 	let blocked = false;
-	// No-op by default. Replaced by a real restore() when --package mode snapshots
-	// the working tree. Hoisted so the GO/REVIEW/BLOCK paths below can call it
+	// No-op by default. --package mode swaps in a real restore() when it snapshots
+	// the working tree. Declaring it here lets the GO/REVIEW/BLOCK paths below call it
 	// explicitly before process.exit() — the `exit` event handler is only a
 	// backstop because it can't change the already-locked-in exit code.
 	let restore = () => {};
@@ -268,7 +268,7 @@ if (isEntryPoint(import.meta.url)) {
 	if (baseRef) {
 		const raw = tryGit('show', `${baseRef}:package-lock.json`);
 		if (!raw) {
-			console.error(`❌ Cannot read package-lock.json at ref "${baseRef}". Verify the ref exists and the file is committed there.`);
+			console.error(`❌ Cannot read package-lock.json at ref "${baseRef}". Verify that the ref exists and holds the file.`);
 			process.exit(1);
 		}
 		try { beforeLock = JSON.parse(raw); } catch {
@@ -300,8 +300,8 @@ if (isEntryPoint(import.meta.url)) {
 		let restored = false;
 		restore = () => {
 			if (restored) return;
-			// Best-effort and non-throwing. Both writes are attempted independently
-			// so a failure on one doesn't skip the other. Errors are surfaced via
+			// Best-effort and non-throwing. This attempts both writes independently
+			// so a failure on one doesn't skip the other. It surfaces errors via
 			// stderr + process.exitCode so the failure is observable in CI, and the
 			// caller (signal/exit handler) doesn't crash mid-teardown. `restored`
 			// only seals when both writes succeed so an outer handler can still retry.
@@ -371,11 +371,11 @@ if (isEntryPoint(import.meta.url)) {
 	if (added.length === 0 && removed.length === 0 && changed.length === 0 && tampered.length === 0) {
 		const pkgJsonOnly = dirty && dirty.includes('package.json') && !dirty.includes('package-lock.json');
 		if (pkgJsonOnly) {
-			console.log('\n⚠️  package.json changed but package-lock.json was not regenerated.');
-			console.log('Run `npm install` to update the lockfile, then re-run audit:deps.');
+			console.log('\n⚠️  package.json changed but package-lock.json did not.');
+			console.log('Run `npm install --ignore-scripts` to update the lockfile, then re-run audit:deps.');
 			console.log('Or use --package <spec> to audit a hypothetical bump without installing:');
 			console.log('  npm run audit:deps -- --package <name>@<version>');
-			flags.push('package.json edited but lockfile not yet regenerated — re-run after `npm install`');
+			flags.push('package.json changed but the lockfile did not — re-run after `npm install --ignore-scripts`');
 			if (strict) blocked = true;
 		} else {
 			console.log('\n✅ No lockfile changes. Nothing to audit.');
@@ -428,7 +428,7 @@ if (isEntryPoint(import.meta.url)) {
 
 	section('Publish-age check');
 	// Deduplicate by name@version — a package at multiple lockfile paths (npm nested
-	// deduplication) should be checked once, not once per path.
+	// deduplication) needs one check, not one per path.
 	const _seenNV = new Set();
 	const newOrChanged = [
 		...added.map(p => ({ name: pathToName(p.path), version: p.version, prev: null })),

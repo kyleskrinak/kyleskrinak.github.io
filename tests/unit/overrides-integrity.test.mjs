@@ -90,7 +90,7 @@ const parseExact = (version, label) => {
 	const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
 	assert.ok(
 		match,
-		`${label} must be an exact x.y.z pin so its advisory floor can be checked, got "${version}"`,
+		`${label} must be an exact x.y.z pin so this suite can check its advisory floor, got "${version}"`,
 	);
 	return match.slice(1, 4).map(Number);
 };
@@ -294,8 +294,8 @@ test('overrides block is present and non-empty', () => {
 test('lockfile exposes a package map to check against', () => {
 	assert.ok(
 		rawLockPackages && typeof rawLockPackages === 'object',
-		'package-lock.json has no `packages` map, so no override can be verified against the ' +
-			'resolved tree. Expected lockfileVersion 2 or 3.',
+		'package-lock.json has no `packages` map, so this suite cannot verify any override against ' +
+			'the resolved tree. This suite expects lockfileVersion 2 or 3.',
 	);
 });
 
@@ -307,7 +307,7 @@ test('every override sits at or above its advisory floor', () => {
 		if (!floor) continue;
 		assert.ok(
 			isAtLeast(version, floor, `override "${name}"`),
-			`override "${name}" is pinned to ${version}, below its advisory floor ${floor}. ` +
+			`package.json pins "${name}" to ${version}, below its advisory floor ${floor}. ` +
 				'Bumping upward is fine; dropping below the floor reopens the advisory.',
 		);
 		checked.push(name);
@@ -321,7 +321,7 @@ test('every override sits at or above its advisory floor', () => {
 			if (!floor) continue;
 			assert.ok(
 				isAtLeast(version, floor, `override "${parent}" > "${name}"`),
-				`nested override "${parent}" > "${name}" is pinned to ${version}, ` +
+				`nested override "${parent}" > "${name}" pins ${name} to ${version}, ` +
 					`below its advisory floor ${floor}.`,
 			);
 		}
@@ -335,7 +335,7 @@ test('every override sits at or above its advisory floor', () => {
 
 test('every known advisory floor still has a matching override', () => {
 	// Guards the other direction: a pin that someone deletes silently would otherwise
-	// leave this suite green while the advisory went unpinned.
+	// leave this suite green while nothing pinned the advisory's package.
 	const pinned = new Set([
 		...topLevel.map(([name]) => name),
 		...nested.flatMap(([, block]) => Object.keys(block)),
@@ -343,7 +343,7 @@ test('every known advisory floor still has a matching override', () => {
 	for (const name of Object.keys(ADVISORY_FLOORS)) {
 		assert.ok(
 			pinned.has(name),
-			`"${name}" has a recorded advisory floor but no override pin. ` +
+			`"${name}" has an advisory floor in ADVISORY_FLOORS but no override pin. ` +
 				'If you dropped the pin on purpose, remove it from ADVISORY_FLOORS with a note.',
 		);
 	}
@@ -376,7 +376,7 @@ test('lockfile resolves each nested carve-out to its declared version', () => {
 			assert.ok(
 				governed.length > 0,
 				`nothing under "${parent}" in the lockfile depends on "${name}", so the ` +
-					`"${parent}" > "${name}" carve-out governs nothing. Run \`npm install\` and commit ` +
+					`"${parent}" > "${name}" carve-out governs nothing. Run \`npm install --ignore-scripts\` and commit ` +
 					`the lockfile, or drop the carve-out deliberately if ${parent} no longer needs it.`,
 			);
 			for (const { from, resolvedPath, version: resolved } of governed) {
@@ -385,7 +385,7 @@ test('lockfile resolves each nested carve-out to its declared version', () => {
 					version,
 					`${from} loads ${resolvedPath} at ${resolved}, but package.json's "${parent}" > ` +
 						`"${name}" carve-out pins it to ${version}. package.json and package-lock.json ` +
-						'disagree -- run `npm install`.',
+						'disagree -- run `npm install --ignore-scripts`.',
 				);
 			}
 		}
@@ -411,7 +411,7 @@ test('lockfile resolves each tree-wide pin everywhere it is not carved out', () 
 				version,
 				`${from} loads ${resolvedPath} at ${resolved}, but package.json pins "${name}" to ` +
 					`${version}. Either package.json and package-lock.json disagree -- run ` +
-					'`npm install` -- or this dependent needs a deliberate nested carve-out.',
+					'`npm install --ignore-scripts` -- or this dependent needs a deliberate nested carve-out.',
 			);
 		}
 	}
@@ -430,7 +430,7 @@ test('no override forces a version outside a range its dependent declares', () =
 		assert.ok(
 			exception.range === range && exception.version === version,
 			`${path} declares "${range}" and the overrides force ${resolvedPath} to ${version}, but ` +
-				`OUT_OF_RANGE_EXCEPTIONS["${key}"] reviewed "${exception.range}" forced to ${exception.version}. ` +
+				`OUT_OF_RANGE_EXCEPTIONS["${key}"] reviewed range "${exception.range}" and version ${exception.version}. ` +
 				'Review this mismatch and update the exception, or move the pin back into range.',
 		);
 	}
@@ -443,7 +443,7 @@ test('every out-of-range exception is still exercised', () => {
 	for (const [key, { range, version }] of Object.entries(OUT_OF_RANGE_EXCEPTIONS)) {
 		assert.ok(
 			found.some((f) => f.key === key && f.range === range && f.version === version),
-			`OUT_OF_RANGE_EXCEPTIONS["${key}"] ("${range}" forced to ${version}) no longer matches an ` +
+			`OUT_OF_RANGE_EXCEPTIONS["${key}"] (range "${range}", version ${version}) no longer matches an ` +
 				'out-of-range override. Remove it, and drop the override too if nothing else needs it.',
 		);
 	}
