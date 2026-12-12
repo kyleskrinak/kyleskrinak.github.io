@@ -30,6 +30,7 @@
  * - 'optional': a workflow may set it; when absent, another var provides the value
  * - 'fallback': no env var sets it; code fallback logic supplies the effective value
  * - 'omitted': this environment doesn't set it (value: null, unused)
+ * - 'local': the maintainer's shell exports it; no workflow reads it
  */
 
 // NOTE: `location` fields name the files that use each config value. They
@@ -187,25 +188,23 @@ export const ConfigRegistry = {
   },
 
   // Documentation only — not part of the astro.config.ts env schema, since
-  // standalone Node scripts (scripts/migrate-notion-post.mjs,
-  // scripts/notion-writeback.mjs) read these vars, never astro build/dev.
-  // config/validate.mjs still enforces their usage via the testEnvVars
-  // allowlist, and WORKFLOW_TO_ENV_MAP leaves out notion-migrate.yml
-  // (it never runs `npm run build:ci`).
+  // a standalone Node script (scripts/migrate-notion-post.mjs) reads these
+  // vars, never astro build/dev. config/validate.mjs still enforces their
+  // usage via the testEnvVars allowlist. No workflow reads them.
   externalServices: {
     notion: {
-      mechanism: 'Notion → repo blog-post migration automation',
-      location: '.github/workflows/notion-migrate.yml',
+      mechanism: 'Notion → repo blog-post migration, which the maintainer runs in a terminal',
+      location: 'package.json (npm run migrate-notion-post)',
       variables: {
         NOTION_API_TOKEN: {
           value: 'required',
-          source: 'secret',
-          location: 'scripts/migrate-notion-post.mjs, scripts/notion-writeback.mjs',
+          source: 'local',
+          location: 'scripts/migrate-notion-post.mjs',
           notes: 'Notion internal integration token. Scope the integration\'s connection to the Blog Backlog database only — not workspace-wide.'
         },
         NOTION_BLOG_BACKLOG_DATA_SOURCE_ID: {
           value: '89a69798-d03b-4ebb-8a7e-1259c0cc1c7a',
-          source: 'github-var',
+          source: 'local',
           location: 'scripts/migrate-notion-post.mjs',
           notes: 'Data source id for the Blog Backlog database (page id 4f820a24-1018-44f3-b9b8-6952e2f92d48).'
         }

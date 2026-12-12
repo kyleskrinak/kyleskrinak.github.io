@@ -310,10 +310,8 @@ const testEnvVars = new Set([
   'ARCHIVE_PREVIEW_PORT',           // scripts/build-archive-pdf.mjs (preview port override)
   'RESUME_PREVIEW_PORT',            // print-resume-pdf.mjs + build-resume-variant.mjs (port override)
   'RESUME_VARIANTS_DIR',            // scripts/build-resume-variant.mjs (variants dir override)
-  'NOTION_API_TOKEN',               // scripts/migrate-notion-post.mjs, scripts/notion-writeback.mjs
+  'NOTION_API_TOKEN',               // scripts/migrate-notion-post.mjs
   'NOTION_BLOG_BACKLOG_DATA_SOURCE_ID', // scripts/migrate-notion-post.mjs
-  'GH_TOKEN',                       // scripts/migrate-notion-post.mjs (gh CLI open-PR guard)
-  'GITHUB_OUTPUT',                  // well-known GitHub Actions platform var (scripts/migrate-notion-post.mjs)
 ]);
 
 // Scan all TypeScript/JavaScript files in src/ and scripts/

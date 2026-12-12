@@ -1,6 +1,6 @@
 ---
 name: blog-workflow
-description: The four-phase model for developing a blog post from idea to shipped piece, plus hero-image conventions, per-platform social teaser register, and the supporting work every post ships with. Use when brainstorming, outlining, drafting, or reviewing a post for kyle.skrinak.com.
+description: The four-phase model for developing a blog post from idea to shipped piece, plus the Notion migration, hero-image conventions, per-platform social teaser register, and the supporting work every post ships with. Use when brainstorming, outlining, drafting, or reviewing a post for kyle.skrinak.com.
 ---
 
 # Blog Post Workflow
@@ -11,9 +11,9 @@ Four phases, in order. Phase transitions are Kyle's call, not a fixed checkpoint
 
 Kyle brings something he wants to explore. Ask sharp questions to help him think it through. No rush to conclusions, no drafting, and no outline. When the shape feels solid enough, he says so and you move on.
 
-Before starting, check the Notion "Blog Backlog" database for this piece's existing entry rather than assuming a blank slate. The backlog tracks every idea by status (idea, drafting, ready to post, in review, and posted) with a next-action note and, once the post goes live, a Post URL. Each entry is a Notion page, and the draft grows in that page's body — no separate draft page, no child page. When a piece changes phase or ships, update its status and next action to match.
+Before starting, check the Notion "Blog Backlog" database for this piece's existing entry rather than assuming a blank slate. The backlog tracks every idea by status (idea, drafting, ready to post, in review, and posted) with a next-action note and, once the migration runs, a Post URL. Each entry is a Notion page, and the draft grows in that page's body — no separate draft page, no child page. When a piece changes phase or ships, update its status and next action to match.
 
-The repo automates the Notion side: [migrate-notion-post.mjs](../../../scripts/migrate-notion-post.mjs) pulls a finished draft into a post and opens a PR via [notion-migrate.yml](../../../.github/workflows/notion-migrate.yml), and [notion-writeback.mjs](../../../scripts/notion-writeback.mjs) closes the loop back to the backlog entry. The database id lives in the `NOTION_BLOG_BACKLOG_DATA_SOURCE_ID` repository variable.
+Once a draft reaches ready to post, Kyle runs `npm run migrate-notion-post` in his own terminal. The command waits for a y/N answer, so it needs a terminal, and a session can't run it. [migrate-notion-post.mjs](../../../scripts/migrate-notion-post.mjs) shows him the oldest ready-to-post entry. On his yes, it writes the post into `src/content/posts/` with `draft: true`, sets the entry's status to in review, and fills in its Post URL. His shell exports `NOTION_API_TOKEN` and `NOTION_BLOG_BACKLOG_DATA_SOURCE_ID`. A session then ships the post like one that `npm run new-post` scaffolded, and before it commits the post, it checks the text against the disclosure hook's private list.
 
 `/brainstorm` is the entry point for this phase.
 

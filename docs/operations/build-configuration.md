@@ -64,13 +64,13 @@ npm run build:ci
 ls -la dist/pagefind/
 ```
 
-`build:ci` writes the index to `dist/pagefind/` and doesn't copy it to `public/`. The deploy uploads `dist/` to S3, index included.
+`build:ci` writes the index to `dist/pagefind/` and doesn't copy it to `public/`. The deploy uploads `dist/` to S3, including the index.
 
 ---
 
 ## Configuration Management
 
-The project uses a centralized configuration registry (`config/registry.mjs`) to prevent drift across environments, workflows, and documentation.
+The project uses a central configuration registry (`config/registry.mjs`) to prevent drift across environments, workflows, and documentation.
 
 ### Available Commands
 
@@ -87,8 +87,8 @@ The validator (`npm run config:validate`) enforces consistency across:
 - Env schema (astro.config.ts) ↔ Registry
 - Code usage (`process.env.*`) ↔ Env schema
 - Deployment variables (GitHub vars.*) ↔ Registry
-- Generated documentation ↔ Registry
-- Hardcoded fallback values ↔ Registry
+- `environment-configuration.md` ↔ Registry
+- Fallback values in code ↔ Registry
 
 **CI Enforcement**: `pr-visual-check.yml` and `production-deploy.yml` run the validator. Drift fails the `Visual regression test` check, which `develop` requires, and stops a deploy.
 
@@ -109,7 +109,7 @@ See `docs/operations/environment-configuration.md` for complete registry documen
 ### AWS S3 + CloudFront (Production)
 - Deploys from `main`
 - Builds with `build:ci` (no copy step)
-- The S3 sync uploads the whole `dist/` directory, `dist/pagefind/` included
+- The S3 sync uploads the whole `dist/` directory, including `dist/pagefind/`
 - S3 serves the search assets ✅
 
 ---
@@ -143,7 +143,7 @@ The site integrates Cloudflare Web Analytics for privacy-friendly, lightweight t
 
 ### setup-node-build
 
-Centralizes the Node.js setup for the seven workflows below.
+Centralizes the Node.js setup for the six workflows below.
 
 **Location**: `.github/actions/setup-node-build/action.yml`
 
@@ -154,7 +154,6 @@ Centralizes the Node.js setup for the seven workflows below.
 
 **Workflows that use it**:
 - `linkwatch.yml`
-- `notion-migrate.yml`
 - `pr-visual-check.yml`
 - `production-deploy.yml`
 - `supply-chain-audit.yml`
@@ -162,8 +161,8 @@ Centralizes the Node.js setup for the seven workflows below.
 - `weightwatch.yml`
 
 **Benefits**:
-- One setup step and one `node-version` setting for the seven workflows above
-- A Node.js update changes that setting once for all seven; [Maintenance Guide: Quarterly](./maintenance.md#quarterly) lists the other places that set the version
+- One setup step and one `node-version` setting for the six workflows above
+- A Node.js update changes that setting once for all six; [Maintenance Guide: Quarterly](./maintenance.md#quarterly) lists the other places that set the version
 
 ---
 

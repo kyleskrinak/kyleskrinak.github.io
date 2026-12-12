@@ -1,5 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import sharp from 'sharp';
 import {
   richTextToMarkdown,
@@ -14,8 +18,9 @@ import {
   safeHttpUrl,
   escapeMarkdownText,
   slugifyStr,
-  parseArgs,
+  isYes,
   fetchContentAndImages,
+  migrate,
 } from '../../scripts/migrate-notion-post.mjs';
 
 /** Build a minimal Notion rich-text token. */
@@ -54,7 +59,7 @@ describe('richTextToMarkdown', () => {
       '\\*not bold\\* and \\_not italic\\_');
   });
 
-  it('escapes angle brackets so literal text is not parsed as raw HTML', () => {
+  it('escapes angle brackets so a Markdown parser does not read literal text as raw HTML', () => {
     const out = richTextToMarkdown([rt('<b>hi</b>')]);
     // No bare `<` or `>` survives unescaped (the escape set covers the
     // characters that open/close a tag, not every character a tag can
@@ -230,10 +235,10 @@ describe('inlineCodeSpan', () => {
   });
 
   it('pads with a space when the content starts or ends with whitespace', () => {
-    // Padding is added on top of the content's own whitespace, not merged
-    // with it — a CommonMark parser strips exactly one padding space from
-    // each side, leaving the original content (including its own space)
-    // intact.
+    // The function adds its padding beside the content's own whitespace
+    // and never merges the two. A CommonMark parser strips exactly one
+    // padding space from each side, which leaves the original content
+    // and its own space intact.
     assert.equal(inlineCodeSpan(' x'), '`  x `');
     assert.equal(inlineCodeSpan('x '), '` x  `');
   });
@@ -265,17 +270,17 @@ describe('slugifyStr', () => {
   });
 });
 
-describe('parseArgs', () => {
-  it('recognizes --dry-run', () => {
-    assert.deepEqual(parseArgs(['--dry-run']), { dryRun: true });
+describe('isYes', () => {
+  it('accepts y and yes in any case, with surrounding whitespace', () => {
+    for (const answer of ['y', 'Y', 'yes', 'YES', 'Yes', '  yes  ', 'y\n']) {
+      assert.equal(isYes(answer), true, `expected ${JSON.stringify(answer)} to confirm`);
+    }
   });
 
-  it('defaults dryRun to false with no flags', () => {
-    assert.deepEqual(parseArgs([]), { dryRun: false });
-  });
-
-  it('throws on an unknown flag', () => {
-    assert.throws(() => parseArgs(['--bogus']), /Unknown flag/);
+  it('declines every other answer, an empty one included', () => {
+    for (const answer of ['', '   ', 'n', 'no', 'N', 'ye', 'yess', 'yep', 'y y', undefined, null]) {
+      assert.equal(isYes(answer), false, `expected ${JSON.stringify(answer)} to decline`);
+    }
   });
 });
 
@@ -312,5 +317,137 @@ describe('fetchContentAndImages', () => {
       [['image-1.webp', 'Hero alt'], ['image-2.webp', 'Second alt']],
     );
     assert.equal(markdown, 'Intro.\n\nMiddle.\n\n![Second alt](./image-2.webp)\n');
+  });
+});
+
+describe('migrate', () => {
+  const POST_DATE = '2026-12-11';
+  const SITE_URL = 'https://example.com';
+  const SLUG = `${POST_DATE}-throwaway-test`;
+  const REL_DIR = `src/content/posts/${SLUG}/`;
+
+  const readyPage = () => ({
+    id: 'page-id',
+    created_time: '2026-12-11T22:49:00.000Z',
+    properties: {
+      Name: { title: [rt('Throwaway Test')] },
+      Description: { rich_text: [rt('A page for the migrate() tests.')] },
+      Tags: { multi_select: [{ name: 'maintenance' }] },
+      'Post URL': { url: null },
+    },
+  });
+
+  // A fake Notion client that records each call. updatePage stands in for
+  // pages.update, so a test can watch the update or make it fail.
+  const fakeNotion = ({ updatePage = async () => ({}) } = {}) => {
+    const calls = { query: [], blocks: [], update: [] };
+    const notion = {
+      dataSources: {
+        query: async (args) => {
+          calls.query.push(args);
+          return { results: [readyPage()] };
+        },
+      },
+      blocks: {
+        children: {
+          list: async (args) => {
+            calls.blocks.push(args);
+            return {
+              results: [{
+                type: 'paragraph',
+                has_children: false,
+                paragraph: { rich_text: [rt('Body text.')] },
+              }],
+              has_more: false,
+            };
+          },
+        },
+      },
+      pages: {
+        update: async (args) => {
+          calls.update.push(args);
+          return updatePage(args);
+        },
+      },
+    };
+    return { notion, calls };
+  };
+
+  // Each test gets its own temporary root with an empty posts directory,
+  // and the run's console output stays out of the test report.
+  const setup = async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'migrate-notion-post-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const blogDir = join(root, 'src/content/posts');
+    await mkdir(blogDir, { recursive: true });
+    t.mock.method(console, 'log', () => {});
+    return { root, blogDir };
+  };
+
+  const run = (notion, dirs, answer, questions = []) => migrate({
+    notion,
+    dataSourceId: 'data-source-id',
+    siteUrl: SITE_URL,
+    ...dirs,
+    ask: async (question) => {
+      questions.push(question);
+      return answer;
+    },
+    postDate: POST_DATE,
+  });
+
+  it('changes nothing in the repo or in Notion when the answer is no', async (t) => {
+    const dirs = await setup(t);
+    const { notion, calls } = fakeNotion();
+    const questions = [];
+    await run(notion, dirs, false, questions);
+
+    assert.deepEqual(questions, ['Migrate this page? [y/N] ']);
+    assert.deepEqual(await readdir(dirs.blogDir), []);
+    assert.equal(calls.blocks.length, 0, 'no block reads after a no');
+    assert.equal(calls.update.length, 0, 'no Notion update after a no');
+  });
+
+  it('writes the draft, then sets the Post URL and Status, when the answer is yes', async (t) => {
+    const dirs = await setup(t);
+    const indexPath = join(dirs.blogDir, SLUG, 'index.md');
+    let indexExistedAtUpdate = false;
+    const { notion, calls } = fakeNotion({
+      updatePage: async () => {
+        indexExistedAtUpdate = existsSync(indexPath);
+        return {};
+      },
+    });
+    await run(notion, dirs, true);
+
+    const index = await readFile(indexPath, 'utf8');
+    assert.match(index, /^title: Throwaway Test$/m);
+    assert.match(index, /^pubDatetime: 2026-12-11T00:00:00\.000Z$/m);
+    assert.match(index, /^draft: true$/m);
+    assert.match(index, /^Body text\.$/m);
+    assert.ok(indexExistedAtUpdate, 'the run writes the post before it updates Notion');
+    assert.deepEqual(calls.update, [{
+      page_id: 'page-id',
+      properties: {
+        'Post URL': { url: `${SITE_URL}/posts/${SLUG}/` },
+        Status: { select: { name: 'in review' } },
+      },
+    }]);
+  });
+
+  it('keeps the post and names the folder to delete when the Notion update fails', async (t) => {
+    const dirs = await setup(t);
+    const { notion } = fakeNotion({
+      updatePage: async () => {
+        throw new Error('rate limited');
+      },
+    });
+
+    await assert.rejects(run(notion, dirs, true), (err) => {
+      assert.match(err.message, /the Notion update failed: rate limited/);
+      assert.ok(err.message.includes(`Delete ${REL_DIR} before you run the command again.`));
+      return true;
+    });
+    assert.ok(existsSync(join(dirs.blogDir, SLUG, 'index.md')));
   });
 });

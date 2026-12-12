@@ -15,7 +15,7 @@ I initiate all new content for this site and start most maintenance requests and
 
 - **Me** (yellow, rounded): I draft the posts, sometimes verbally with Claude voice, other times with a keyboard, and I either put a Claude session to work on something I want done, such as a fix or a feature, or I make the decisions that arise from my interactions with a session so that the session can complete the work to my design goal. I also merge every pull request and close every issue, including the ones my automations open.
 - **Session** (blue, square): a Claude Code session edits the files in my local clone of the repository and builds the site. It then checks the links and runs the visual regression tests to see the result. It asks me before committing, pushing, or opening a pull request.
-- **Automation** (gray, slanted): GitHub Actions tests each pull request to `develop` and deploys the site whenever I update the `main` branch on origin. Its scheduled workflows look for broken links, a home page over 512 KB, or a home page that won't load every night, and they open the monthly and quarterly reminder issues. Another workflow opens a pull request for each post I write in Notion. Renovate, a separate app, opens the dependency pull requests.
+- **Automation** (gray, slanted): GitHub Actions tests each pull request to `develop` and deploys the site whenever I update the `main` branch on origin. Its scheduled workflows look for broken links, a home page over 512 KB, or a home page that won't load every night, and they open the monthly and quarterly reminder issues. Renovate, a separate app, opens the dependency pull requests.
 
 ## The whole flow
 
@@ -24,7 +24,7 @@ I initiate all new content for this site and start most maintenance requests and
 <details class="workflow-text">
 <summary>Text version</summary>
 
-**Blog posts.** I start a post in Notion, where I ask a session to set up the post's page and fill in its entry in the posts database. I brainstorm, outline, draft, and review it, and I decide when it moves from one phase to the next. As I write, I move the post's status from idea to drafting to ready to post. On the next push to `develop`, a workflow copies the post onto its own branch and opens the pull request, out of the [disclosure hook](#what-guards-public-text)'s reach. The post never passes through my local clone, so it starts at step 5 of Ship a change.
+**Blog posts.** I start a post in Notion, where I ask a session to set up the post's page and fill in its entry in the posts database. I brainstorm, outline, draft, and review it, and I decide when it moves from one phase to the next. As I write, I move the post's status from idea to drafting to ready to post. Then I run a command that shows me the page it found. On my yes, it copies the post into my local clone and sets its Notion status to in review. A session checks the post against the [disclosure hook](#what-guards-public-text)'s private list before it commits, and the post ships like any other change.
 
 The deploy that publishes a post also triggers a regeneration of the blog archive PDF. Once the post is live, I mark it posted and share teasers on Facebook, LinkedIn, and Substack.
 
@@ -42,7 +42,7 @@ The deploy that publishes a post also triggers a regeneration of the blog archiv
 
 **Resume review.** Once a quarter, a workflow opens an issue to remind me that my resume needs a look. My employer publishes governance on what counts as sensitive, and I respect it. I draft the wording in systems outside this repository, so those details can't bleed into this repository or into the site's pages. When the wording is final, my review process in those systems brings it into my clone of this repository. Locally, a session prints the resume to PDF to confirm it still fits on one page with every bullet on a single line, and it searches the repository for each term on the private list that the [disclosure hook](#what-guards-public-text) reads. The revision then follows Ship a change to the deploy, which refreshes the PDF, Word, and text copies on the site's GitHub release. The disclosure hook never sees those files, so a session downloads them and searches them for the same terms before I close the issue.
 
-**Ship a change.** Steps 1 through 4 happen in my local clone, so a pull request that Renovate or the Notion workflow opens on GitHub starts at step 5.
+**Ship a change.** Steps 1 through 4 happen in my local clone, so a pull request that Renovate opens on GitHub starts at step 5.
 
 1. A session builds the site and tries the links in it. Then it screenshots a set of pages in Docker and compares each one with the baseline I last approved.
 2. When I say so, the session commits, and the [disclosure hook](#what-guards-public-text) reads the message before git even starts. Git's pre-commit hook then goes through the files in the commit. It stops the commit when one of them puts a file back in `public/assets/`, the image folder the site no longer uses, or when a post still links to an old image path. An oversized image, or a JPEG or PNG I haven't converted to WebP, gets only a warning.
@@ -65,4 +65,4 @@ The deploy that publishes a post also triggers a regeneration of the blog archiv
 
 The disclosure hook runs from my local Claude Code settings. Before a session runs a `gh` command or a `git commit`, the hook reads the command's text, along with any file the command passes as a message or body. That covers commit messages, pull request titles and bodies, issues, and comments. If the text holds a term from a private list, the hook stops the command. It has to stop the term before the command runs, because the repository is public, and git history keeps whatever a commit adds even after a later commit deletes it. The hook also stops any command that skips git's hooks, such as `git commit --no-verify`, so a session can't skip the image check or the Docker build in Ship a change.
 
-The hook reads commands, not the files a commit changes, so it never checks the text of a post or a page. It also never sees text I type on GitHub's website, or anything a GitHub workflow writes, such as the branch the Notion workflow pushes for each post.
+The hook reads commands, not the files a commit changes, so it never checks the text of a post or a page. It also never sees text I type on GitHub's website, or anything a GitHub workflow writes. A session checks a post from Notion against the list before it commits the post.

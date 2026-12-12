@@ -115,13 +115,11 @@ Settings → Secrets and variables → Actions holds both tables below. GitHub d
 | `AWS_REGION` | `production-deploy.yml` | `us-west-2` |
 | `AWS_S3_BUCKET` | `production-deploy.yml` | `kyle.skrinak.com` |
 | `AWS_CLOUDFRONT_DISTRIBUTION_ID` | `production-deploy.yml` | The CloudFront distribution ID |
-| `NOTION_BLOG_BACKLOG_DATA_SOURCE_ID` | `notion-migrate.yml` | The Notion blog backlog's data source ID |
 
 **Repository Secrets**:
 | Secret Name | Read by | Value |
 |-------------|---------|-------|
 | `CLOUDFLARE_TOKEN_PROD` | `production-deploy.yml` (as `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`) | Cloudflare Web Analytics token |
-| `NOTION_API_TOKEN` | `notion-migrate.yml` | Notion integration token |
 
 GitHub supplies `GITHUB_TOKEN` to every run; it needs no entry.
 
@@ -162,7 +160,7 @@ The AWS CloudFront console shows the distribution's cache statistics under Repor
 1. Verify AWS credentials and permissions
 2. Check `AWS_S3_BUCKET` in the repo variables
 3. Ensure the deploy role's trust policy matches the subject in [Deploy Role Trust Policy](#deploy-role-trust-policy)
-4. Review CloudTrail for access denied errors
+4. Review CloudTrail for `AccessDenied` errors
 
 ### CloudFront Not Updating
 

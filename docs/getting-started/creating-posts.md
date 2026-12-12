@@ -8,12 +8,12 @@ Quick cheat sheet for writing new blog posts in Astro.
 flowchart LR
   P1["brainstorm, outline, draft, and review; Kyle calls each phase change"] --> P2{"draft where?"}
   P2 -- Notion --> P3["Status: idea, drafting, then ready to post"]
-  P3 --> P4["next push to develop, or a manual dispatch: notion-migrate opens a PR to develop and sets Status to in review"]
+  P3 --> P4["Kyle runs npm run migrate-notion-post and answers y: it writes the post and sets Status to in review; a session checks the post against the disclosure list"]
   P2 -- repo --> P5["npm run new-post"]
   P5 --> P6["feature branch off develop and a PR to develop"]
   P7["revision: edit the post and set modDatetime"] --> P6
-  P4 --> P8["review the PR, remove draft: true, and merge"]
-  P6 --> P8
+  P4 --> P6
+  P6 --> P8["review the PR, remove draft: true, and merge"]
   P8 --> P9["promotion PR to main; the deploy rebuilds the blog archive PDF"]
   P9 --> P10["Kyle sets Status to posted and posts the teasers: Facebook, LinkedIn, and Substack"]
 ```
@@ -63,28 +63,51 @@ This creates the directory, writes `index.md` with a minimal frontmatter stub (`
 
 ## Drafting in Notion
 
-Posts can also start as drafts in the Notion "Blog Backlog" database instead of a local scaffold. Use `npm run new-post` for a post you're writing directly in the editor; use Notion when you want to draft away from the repo (e.g. on mobile) and let automation open the PR for you.
+A post can also start as a draft in the Notion "Blog Backlog" database instead of a local scaffold. Use `npm run new-post` for a post you write in the editor. Use Notion when you want to draft away from the repo, on your phone for example, and bring the post in later with `npm run migrate-notion-post`.
 
-The repo's `.mcp.json` registers the hosted Notion MCP server so an editor/agent working in this repo can browse and query the Blog Backlog database directly — it's contributor tooling, not something the migration workflow or scripts depend on.
+The repo's `.mcp.json` registers the hosted Notion MCP server, so an editor or agent that works in this repo can browse and query the Blog Backlog database. It's contributor tooling, and the migration script doesn't depend on it.
 
 The page's `Status` moves through five values: `idea`, `drafting`, `ready to post`, `in review`, and `posted`. The migration sets `in review`; you set the other four in Notion.
 
+**Setup:** the command reads two variables from your shell.
+
+- `NOTION_API_TOKEN`: the internal integration token from Notion's integration settings. Keep it in the macOS Keychain, and export it from `~/.zshrc`:
+
+  ```bash
+  # Once: store the token. The command prompts for it.
+  security add-generic-password -a "$USER" -s notion-api-token -w
+
+  # In ~/.zshrc:
+  export NOTION_API_TOKEN="$(security find-generic-password -a "$USER" -s notion-api-token -w)"
+  ```
+
+- `NOTION_BLOG_BACKLOG_DATA_SOURCE_ID`: the Blog Backlog's data source ID, which `config/registry.mjs` lists. The ID isn't a secret, so a plain `export` line in `~/.zshrc` works.
+
 **Workflow:**
 
-1. Draft the post as a page in the Blog Backlog database (duplicate the "Blog Post Template" page for the right shape). Fill in the `Description`, `Tags`, and `Caption` properties alongside the body — they map directly to the post's `description`, `tags`, and `caption` frontmatter fields.
-2. When ready, set the page's `Status` to `ready to post`.
-3. On the next push to `develop` (or a manual `workflow_dispatch` run), `.github/workflows/notion-migrate.yml` picks up the oldest `ready to post` page, converts it to `src/content/posts/YYYY-MM-DD-slug/index.md`, and opens a PR against `develop`. The workflow then sets the page's `Status` to `in review` and fills `Post URL` with the (future) live URL.
-4. Review the PR like any other: check the converted content, add `:::cards` formatting for images if you want it (the migration doesn't add it — see [Card Grids](#card-grids)), and remove `draft: true` when the post is ready.
-5. After the promotion PR merges and the post goes live, set the Notion page's `Status` to `posted` by hand. The automation never merges PRs or removes `draft: true` itself.
+1. Draft the post as a page in the Blog Backlog database; duplicate the "Blog Post Template" page for the right shape. Fill in the `Description`, `Tags`, and `Caption` properties beside the body. They map to the post's `description`, `tags`, and `caption` frontmatter fields.
+2. When the draft is done, set the page's `Status` to `ready to post`.
+3. In your own terminal, at the repo root, run `npm run migrate-notion-post`. It finds the oldest `ready to post` page and shows its title, its description, the date you created it, the folder it will write, and the post's URL. Then it asks `Migrate this page? [y/N]`.
+   - On `y` or `yes`, it converts the page to `src/content/posts/YYYY-MM-DD-slug/index.md` with `draft: true`, sets the page's `Status` to `in review`, and fills `Post URL` with the future live URL.
+   - Any other answer, Ctrl-C, or Ctrl-D stops the run, and the run changes nothing in the repo or in Notion.
 
-**Block conversion:** paragraphs, headings, bulleted/numbered lists, code blocks, quotes, dividers, and images convert automatically. Anything else (tables, embeds, columns, synced blocks) lands as an HTML comment marker (`<!-- MIGRATION: unsupported block "type" omitted -->`) in the generated Markdown — search for `MIGRATION:` in the PR diff and fill those sections in by hand. The migration doesn't fetch nested content (the blocks inside a toggle or callout, or a sub-list under another block) at all — a `<!-- MIGRATION: nested content under this ... block was omitted -->` marker flags it the same way; check the source page in Notion and add it manually.
+   The command runs no git command, so it works on any branch you have checked out. A Claude Code session's shell has no terminal, so only you can run it.
+4. Hand the post to a session, which ships it like a `new-post` post: a feature branch off `develop` and a PR to `develop`. Before it commits the post, the session checks the text against the disclosure hook's private list. Check the converted content, add `:::cards` formatting for images if you want it (the migration doesn't add it; see [Card Grids](#card-grids)), and remove `draft: true` when the post is ready.
+5. After the promotion PR merges and the post goes live, set the Notion page's `Status` to `posted`. The command never commits, merges a PR, or removes `draft: true`.
 
-**Frontmatter mapping:** `Description`, `Tags`, and `Caption` are Notion properties you fill in directly. `pubDatetime` is always the migration date (not editorial — there's no property for it), `alt` comes from the first image block's own Notion caption, and `image` is that same first image — you type none of these three into a property.
+**Block conversion:** the migration converts paragraphs, headings, bulleted and numbered lists, code blocks, quotes, dividers, and images. For any other block, such as a table, an embed, a column, or a synced block, it writes an HTML comment marker into the Markdown: `<!-- MIGRATION: the script skipped an unsupported "type" block -->`. Search the new `index.md` for `MIGRATION:` and fill in those sections by hand. The migration doesn't fetch nested content at all, such as the blocks inside a toggle or callout, or a sub-list under another block. A `<!-- MIGRATION: the script left out the nested content under this ... block; review it in Notion -->` marker flags each spot; copy that content from the source page in Notion.
+
+**Frontmatter mapping:** `Description`, `Tags`, and `Caption` are Notion properties you fill in directly. `pubDatetime` is always the migration date, in Eastern time, because no property holds a publish date. `alt` comes from the first image block's own Notion caption, and `image` is that same first image. You type none of these three into a property.
 
 **Troubleshooting:**
 
-- A workflow run with no output/no PR is a normal no-op — it means no page had `Status: ready to post` at push time, not a failure.
-- If a page failed to migrate (check for a `Notion migration failed: <title>` GitHub issue, or the page's `Next Action` field), fix the underlying issue and re-trigger the workflow (`workflow_dispatch`, or another push to `develop`). The workflow skips the page as a no-op once it has a non-empty `Post URL`, a merged post directory already exists, or an open PR for it already exists (this last case prevents a duplicate PR if a previous run opened one but the Notion write-back step failed). You don't need to clear `Post URL` to retry after a failure, only to force a full re-migration of an already-completed page.
+- **"This command asks for a y/N answer, so it needs a terminal":** something ran the command without a terminal attached, such as a Claude Code session. Run it in your own terminal.
+- **"NOTION_API_TOKEN has no value"** (or the same message for `NOTION_BLOG_BACKLOG_DATA_SOURCE_ID`): your shell doesn't export the variable. Check the export lines in `~/.zshrc` (see Setup), then open a new terminal.
+- **"Nothing to migrate":** no page has `Status` `ready to post`. The run changes nothing.
+- **A newer page never comes up:** the command shows only the oldest `ready to post` page. If you answer no to it, change that page's `Status` before you run the command again.
+- **The run stops because the page already has a `Post URL`, or because `src/content/posts/` already holds a folder for that title under any date:** both checks stop a second migration of the same page. To migrate the page again, clear its `Post URL` in Notion, delete the folder, and set `Status` back to `ready to post`.
+- **The run stops on an empty `Name` or `Description`:** fill in the property in Notion and run the command again. The run writes nothing before it stops.
+- **"the Notion update failed":** the script wrote the post's folder, but Notion didn't accept the `Status` and `Post URL` update, so the page still reads `ready to post`. Delete the folder that the message names, then run the command again.
 
 ## Frontmatter (Metadata)
 
@@ -123,7 +146,7 @@ categories: ["astro", "blogging"]  # Optional: topic tags
 | `ogImage` | `./social.webp` | Override: use different image for social sharing (defaults to `image`) |
 | `categories` | `["astro", "web"]` | Topic categories for filtering |
 | `tags` | `["astro", "tutorial"]` | Tags for filtering and discovery. A post without the field gets the `others` tag. |
-| `draft` | `true` | When `true`, every build hides the post, `npm run dev` included. Default: published. |
+| `draft` | `true` | When `true`, every build and `npm run dev` hide the post. Default: `false`, which publishes the post. |
 
 ## Complete Frontmatter Example
 
