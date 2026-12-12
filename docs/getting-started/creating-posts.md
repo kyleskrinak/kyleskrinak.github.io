@@ -221,7 +221,7 @@ Use the `:::cards` directive to render a responsive grid of cards. A `---` line 
 | Slot | Syntax | Output |
 |------|--------|--------|
 | Media | Leading image-only paragraph | `<img class="card-media">`, which the directive moves up to a direct card child |
-| Title | `###` heading | `<h3 class="card-title">`, which the TOC skips |
+| Title | `###` heading | `<p class="card-title">`, which the card CSS gives a heading's look and the TOC skips |
 | Body | Any other content | The same content, unchanged |
 | Footer | Trailing lone-emphasis paragraph (`*text*`) | `<figcaption class="card-footer">` |
 

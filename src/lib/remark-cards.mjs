@@ -1,27 +1,26 @@
 import { visit } from "unist-util-visit";
 
 // Transforms remark-directive `:::cards{.variant}` containers into card-row
-// grids. Cards are separated by `---` (thematicBreak) inside the container —
-// which means a card cannot itself contain a thematic break.
+// grids. A `---` (thematicBreak) inside the container separates the cards,
+// so a card can't hold a thematic break of its own.
 //
 // Per-card slots (all optional):
-//   - Media:  a leading image-only paragraph → <img class="card-media"> hoisted
-//             out of its paragraph as a direct child of the card.
-//   - Title:  any `###` heading → <h3 class="card-title">, retyped as a
-//             paragraph node so remark-toc (which runs later) never sees it.
+//   - Media:  a leading image-only paragraph → <img class="card-media">, which
+//             the plugin moves out of its paragraph to a direct child of the card.
+//   - Title:  any `###` heading → <p class="card-title">. As a paragraph, the
+//             title gets no heading id, so the post's table of contents skips it.
 //   - Footer: a trailing emphasis-only paragraph → <figcaption class="card-footer">.
-//             A card consisting ONLY of one emphasized line stays body text.
+//             A card that holds ONLY one emphasized line stays body text.
 // A card with a media or footer slot renders as <figure class="card">,
 // otherwise <div class="card">. A card with only a media slot (no footer)
 // renders as <figure> without <figcaption>; the <img> alt text labels the
-// image content (not the <figure> itself). An unlabeled <figure> is valid
-// per HTML5 — the element does not require aria-label or figcaption.
+// image content (not the <figure> itself). HTML5 accepts an unlabeled
+// <figure>: the element requires no aria-label or figcaption.
 //
-// `loading`/`decoding` img attributes are intentionally NOT set here —
-// rehypeImageOptimization (src/lib/rehype-components.ts) adds them.
-// `width`/`height` are also intentionally omitted — rehypeImageOptimization
-// does not add them for card images either. CLS is mitigated instead by
-// `aspect-ratio: 1; width: 100%` in the card CSS.
+// This plugin sets no `loading` or `decoding` attribute, because
+// rehypeImageOptimization (src/lib/rehype-components.ts) adds them. Neither
+// plugin sets `width` or `height` on a card image; the card CSS's
+// `aspect-ratio: 1; width: 100%` reserves its space and prevents layout shift.
 
 // Restricted safe subset of id syntax (not full HTML id validation — HTML
 // ids don't actually require a leading letter). Non-empty, no whitespace,
@@ -60,7 +59,7 @@ function buildCard(group) {
       child.type = "paragraph";
       delete child.depth;
       child.data ??= {};
-      child.data.hName = "h3";
+      child.data.hName = "p";
       child.data.hProperties = {
         ...child.data.hProperties,
         className: ["card-title"],

@@ -31,6 +31,7 @@ export default defineAstroPaperConfig({
     showBackButton: true,
     editPost: { enabled: false },
     search: "pagefind",
+    toc: true,
   },
   socials: [
     // linkTitle keeps the site's capitalization; the default reads "Github".
