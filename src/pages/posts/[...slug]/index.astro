@@ -15,12 +15,12 @@ import BackButton from "./_components/BackButton.astro";
 import BackToTopButton from "./_components/BackToTopButton.astro";
 import AdjacentPostNav from "./_components/AdjacentPostNav.astro";
 import PostToc from "./_components/PostToc.astro";
+import PostEnd from "@/custom/PostEnd.astro";
 import config from "@/config";
-// SITE-OVERRIDE: hero image, h-entry identity, reading time, and reply by email.
+// SITE-OVERRIDE: hero image, h-entry identity, and reading time.
 import PostHero from "@/components/PostHero.astro";
 import PostIdentity from "@/components/PostIdentity.astro";
 import ReadingTime from "@/components/ReadingTime.astro";
-import ReplyViaEmail from "@/components/ReplyViaEmail.astro";
 import { getHeroOgImageSrc } from "@/utils/heroOgImage";
 
 export async function getStaticPaths() {
@@ -204,8 +204,7 @@ const mfContent = "e-content";
       <ShareLinks />
     </div>
 
-    {/* SITE-OVERRIDE: reply by email. */}
-    <ReplyViaEmail {title} />
+    <PostEnd {post} />
 
     <hr class="my-8 border-dashed" />
 
