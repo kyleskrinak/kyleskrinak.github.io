@@ -150,7 +150,7 @@ Centralizes the Node.js setup for the six workflows below.
 **Configuration**:
 - Node.js version: the action's `node-version` setting
 - npm caching: enabled
-- Dependency installation: each workflow runs its own `npm ci` step
+- Dependency installation: each workflow runs its own `npm ci --ignore-scripts` step
 
 **Workflows that use it**:
 - `linkwatch.yml`
