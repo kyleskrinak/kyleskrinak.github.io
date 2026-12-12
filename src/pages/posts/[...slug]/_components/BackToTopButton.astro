@@ -72,6 +72,16 @@ const items = withToc ? buildTocTree(headings) : [];
       root.scrollTop = 0;
       document.body.scrollTop = 0;
     };
+    // SITE-OVERRIDE: without the Popover API (Safari before 17), CSS hides the
+    // TOC panel, so the button scrolls to the top instead.
+    if (!("popover" in HTMLElement.prototype)) {
+      button.removeAttribute("data-has-toc");
+      button.removeAttribute("popovertarget");
+      const label = popover
+        ?.querySelector("[data-back-to-top]")
+        ?.textContent?.trim();
+      if (label) button.setAttribute("aria-label", label);
+    }
     const opensToc = button.hasAttribute("data-has-toc");
 
     const onButtonClick = () => {
