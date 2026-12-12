@@ -9,9 +9,7 @@ import mdx from "@astrojs/mdx";
 // SITE-OVERRIDE: /sitemap.xml (Kyle's selection, 2026-11-03). The site serves
 // one sitemap from src/pages/sitemap.xml.ts in place of @astrojs/sitemap, which
 // can only write sitemap-index.xml plus numbered files.
-import { unified } from "@astrojs/markdown-remark";
-import remarkToc from "remark-toc";
-import remarkCollapse from "remark-collapse";
+import { rehypeHeadingIds, unified } from "@astrojs/markdown-remark";
 import rehypeCallouts from "rehype-callouts";
 import {
   transformerNotationDiff,
@@ -20,8 +18,12 @@ import {
 } from "@shikijs/transformers";
 import { transformerFileName } from "./src/utils/transformers/fileName";
 import { rehypeTableWrapper } from "./src/utils/rehypeTableWrapper";
+import {
+  inlineTocDeprecation,
+  rehypeInlineToc,
+} from "./src/utils/rehypeInlineToc";
 // SITE-OVERRIDE: site markdown plugins (resume sections, :::cards and other
-// directives, facets, image optimization).
+// directives, facets, and image optimization).
 import remarkDirective from "remark-directive";
 import { remarkFacets } from "./src/lib/remark-facets.mjs";
 import { remarkResumeSections } from "./src/lib/remark-resume-sections.mjs";
@@ -29,9 +31,9 @@ import { remarkCards } from "./src/lib/remark-cards.mjs";
 import { rehypeImageOptimization } from "./src/lib/rehype-components";
 import config from "./astro-paper.config";
 
-// SITE-OVERRIDE: explicit base, read by config/validate.mjs.
+// SITE-OVERRIDE: explicit base, which config/validate.mjs reads.
 // The site deploys to the root of kyle.skrinak.com (S3 + CloudFront), never to a
-// subpath, so base stays "/". Canonical URLs, asset paths and link validation all assume it.
+// subpath, so base stays "/". Canonical URLs, asset paths, and link validation all assume it.
 // See: docs/operations/deployment.md.
 const base = "/";
 
@@ -47,6 +49,7 @@ export default defineConfig({
   integrations: [
     mdx(),
     // SITE-OVERRIDE: no sitemap integration; see the import note above.
+    inlineTocDeprecation(),
   ],
   i18n: {
     locales: ["en"],
@@ -56,21 +59,22 @@ export default defineConfig({
     },
   },
   markdown: {
+    // Deprecated: the theme no longer uses remark-toc or remark-collapse. They
+    // stay in package.json so a customised config importing them still builds,
+    // and are removed in v8.
     processor: unified({
+      // SITE-OVERRIDE: site remark plugins. remarkResumeSections runs first:
+      // it expands the resume's frontmatter-driven sections into real
+      // headings, so every later plugin sees the finished document.
       remarkPlugins: [
-        // SITE-OVERRIDE: site remark plugins. remarkResumeSections runs first:
-        // it expands the resume's frontmatter-driven sections into real
-        // headings, so every later plugin sees the finished document.
-        // remarkCards runs before remarkToc so card titles don't pollute TOCs.
         remarkResumeSections,
         remarkDirective,
         remarkCards,
-        remarkToc,
-        [remarkCollapse, { test: "Table of contents" }],
-        // SITE-OVERRIDE: remarkFacets.
         remarkFacets,
       ],
       rehypePlugins: [
+        rehypeHeadingIds,
+        rehypeInlineToc,
         rehypeCallouts,
         rehypeTableWrapper,
         // SITE-OVERRIDE: rehypeImageOptimization.
@@ -103,7 +107,7 @@ export default defineConfig({
       formats: ["woff", "ttf"],
     },
     // SITE-OVERRIDE: IBM Plex Mono for the site's OG card designs
-    // (src/utils/og-templates/), read by the two OG routes. Pages don't use it.
+    // (src/utils/og-templates/), which the two OG routes read. Pages don't use it.
     // Local files, not Google's: Google's copy lacks U+2011, the non-breaking
     // hyphen the home card sets in "AI-assisted".
     {
@@ -152,16 +156,16 @@ export default defineConfig({
         context: "client",
         optional: true,
       }),
-      // BUILD_ENV and SITE_URL are "type-system only" entries - declared here for
-      // validation but consumed via process.env in astro-paper.config.ts (not astro:env)
-      // because that file runs at build initialization before Astro env is available.
-      // Hardcoded fallback values in astro-paper.config.ts are validated against the
-      // registry by config/validate.mjs to prevent drift.
+      // BUILD_ENV and SITE_URL are "type-system only" entries. This schema
+      // declares them for validation, and astro-paper.config.ts reads them from
+      // process.env (not astro:env), because that file runs at build
+      // initialization, before Astro env is available. config/validate.mjs checks
+      // the hardcoded fallbacks in astro-paper.config.ts against the registry to
+      // prevent drift.
       //
-      // access: "secret" here is NOT a credential classification — these are not
-      // sensitive values. "secret" (vs "public") is used to prevent these vars from
-      // being inlined into client-side JavaScript bundles; the server-only constraint
-      // is intentional since these vars are only needed at build time.
+      // access: "secret" here is NOT a credential classification; these values
+      // aren't sensitive. "secret" (vs "public") keeps Astro from inlining these
+      // vars into client-side JavaScript bundles. Only the build reads them.
       BUILD_ENV: envField.string({
         access: "secret", // prevents client bundling — not a credential (see comment above)
         context: "server",

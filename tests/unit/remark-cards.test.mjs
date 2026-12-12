@@ -98,16 +98,16 @@ describe('remarkCards', () => {
 		assert.deepEqual(footer.data.hProperties.className, ['card-footer']);
 	});
 
-	it('keeps heading-and-paragraph cards as div and retypes ### as h3.card-title', () => {
+	it('keeps heading-and-paragraph cards as div and retypes ### as p.card-title', () => {
 		const h3 = heading(3, 'Creatine');
 		const directive = cardsDirective({}, [h3, paragraph(text('body'))]);
 		runPlugin({ type: 'root', children: [directive] });
 
 		const card = directive.children[0];
 		assert.equal(card.data.hName, 'div');
-		assert.equal(h3.type, 'paragraph'); // invisible to remark-toc, which runs later
+		assert.equal(h3.type, 'paragraph'); // no heading id, so the post TOC skips it
 		assert.equal(h3.depth, undefined);
-		assert.equal(h3.data.hName, 'h3');
+		assert.equal(h3.data.hName, 'p');
 		assert.deepEqual(h3.data.hProperties.className, ['card-title']);
 	});
 

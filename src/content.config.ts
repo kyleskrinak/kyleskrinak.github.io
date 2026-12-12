@@ -13,8 +13,8 @@ export const BLOG_PATH = "src/content/posts";
 // scheme, javascript: included. Requiring a scheme is correct for these
 // always-absolute fields; the blocklist-over-allowlist rule applies to
 // fields that may hold relative URLs, which these never do. The protocol
-// check runs on the parsed URL, so scheme casing (HTTPS://) is handled per
-// RFC 3986; .url() has already guaranteed new URL() won't throw.
+// check runs on the parsed URL, so URL parsing handles scheme casing
+// (HTTPS://) per RFC 3986; .url() has already guaranteed new URL() won't throw.
 const httpUrl = z
   .string()
   .trim()
@@ -23,9 +23,9 @@ const httpUrl = z
     message: "Must be an absolute http(s) URL",
   });
 
-// The context object superRefine hands its callback, derived from `z` itself
-// so this module doesn't import zod directly, which is Astro's dependency and
-// not ours to pin.
+// The context object superRefine hands its callback. The type derives from `z`
+// itself, so this module doesn't import zod directly; zod is Astro's
+// dependency, not ours to pin.
 type RefinementCtx = Parameters<
   Parameters<ReturnType<typeof z.object>["superRefine"]>[0]
 >[1];
@@ -63,13 +63,14 @@ const posts = defineCollection({
         description: z.string(),
         canonicalURL: z.string().optional(),
         hideEditPost: z.boolean().optional(),
+        hideToc: z.boolean().optional(),
         // An empty value means "not set", so the site timezone applies.
         timezone: z
           .string()
           .optional()
           .transform(tz => tz || undefined),
         // SITE-OVERRIDE: site-only post fields: hero image, caption and crop
-        // position, categories, migration source and table of contents.
+        // position, categories, and migration source.
         image: image().optional(),
         alt: z.string().trim().min(1).optional(),
         caption: z.string().trim().min(1).optional(),
@@ -98,18 +99,17 @@ const posts = defineCollection({
           ])
           .optional(),
         categories: z.array(z.string()).optional(),
-        toc: z.boolean().optional(),
         source: z.enum(["jekyll", "astro"]).optional(),
       })
       // SITE-OVERRIDE: hero-image format rules and required alt text.
       .superRefine((data, ctx) => {
-        // Hero and social-card format rules live in src/utils/heroImageFormat.ts
-        // so they can be unit-tested; see that module for why `image` and
-        // `ogImage` are judged differently, and why an unreadable reference is
+        // Hero and social-card format rules live in src/utils/heroImageFormat.ts,
+        // where unit tests reach them; see that module for why it judges `image`
+        // and `ogImage` differently, and why an unreadable reference counts as
         // an error rather than a pass.
         addImageFormatIssues(data, ctx);
 
-        // Enforce: if an on-page image exists, alt text is required for accessibility
+        // Enforce: an on-page image needs alt text, for accessibility
         if (data.image && !data.alt) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -144,17 +144,17 @@ const pages = defineCollection({
         contactLinkedin: httpUrl.optional(),
         contactAddress: z.string().trim().min(1).optional(),
         // The resume's name line: the h1 on both resume routes, and so the
-        // first line of the PDF, .docx and .txt and the .docx's title and
-        // author. Required there; both routes throw without it.
+        // first line of the PDF, .docx, and .txt, and the .docx's title and
+        // author. Both routes throw without it.
         name: z.string().trim().min(1).optional(),
-        // Source of truth for the resume's lead heading and employer line (both
-        // injected into the body at <!-- current-role -->), the page meta
-        // description, and the About page's current-position sentence and its
-        // employer link. `location` is required because the employer-line
-        // convention ("**Employer** — Location | Dates") is what
-        // resume-sections.mjs uses to recognize the line at all.
-        // `employer_url` is required with it: the About page links the employer
-        // name, and an optional field there would mean a silently unlinked name.
+        // Source of truth for the resume's lead heading and employer line, which
+        // remarkResumeSections injects into the body at <!-- current-role -->;
+        // the page meta description; and the About page's current-position
+        // sentence and its employer link. The schema requires `location`,
+        // because resume-sections.mjs recognizes the employer line only by its
+        // convention ("**Employer** — Location | Dates"). It requires
+        // `employer_url` too: the About page links the employer name, and an
+        // optional field there could leave the name unlinked with no warning.
         current_role: z
           .object({
             title: z.string().trim().min(1),
@@ -165,14 +165,14 @@ const pages = defineCollection({
           })
           .optional(),
         // No `certifications` here by decision: Manager Tools puts no
-        // certifications on a resume, tailored variants included
+        // certifications on a resume, not even on a tailored variant
         // (docs/references/manager-tools-rubric.md).
-        // Injected into the body at <!-- education -->, one section per item with
-        // render: true. `degree` holds the formal name for data reuse;
-        // `degree_abbr` is what the one-page resume prints as its heading.
-        // location/years stay optional for an unrendered item, but a rendered
-        // one without them fails the build (resume-sections.mjs) — the employer
-        // line cannot be recognized without both.
+        // remarkResumeSections injects this into the body at <!-- education -->,
+        // one section per item with render: true. `degree` holds the formal name
+        // for data reuse; `degree_abbr` is what the one-page resume prints as its
+        // heading. location/years stay optional for an unrendered item, but a
+        // rendered one without them fails the build (resume-sections.mjs), since
+        // it can't recognize the employer line without both.
         education: z
           .object({
             items: z.array(

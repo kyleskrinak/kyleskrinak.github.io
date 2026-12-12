@@ -31,6 +31,13 @@ const structuredData = {
     },
   ],
 };
+
+// JSON.stringify leaves `<` alone, so a title containing `</script>` would
+// end the ld+json block early. `\u003c` reads back as `<` for JSON parsers.
+const structuredDataJson = JSON.stringify(structuredData).replace(
+  /</g,
+  "\\u003c"
+);
 ---
 
 {
@@ -55,13 +62,10 @@ const structuredData = {
       )
     }
 
-    {
-      /* SITE-OVERRIDE: escape "<" so a title containing "</script>" can't end the JSON-LD block. */
-    }
     <script
       type="application/ld+json"
       is:inline
-      set:html={JSON.stringify(structuredData).replace(/</g, "\\u003c")}
+      set:html={structuredDataJson}
     />
   </Fragment>
 
