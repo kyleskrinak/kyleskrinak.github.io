@@ -157,7 +157,7 @@ Indexes the post pages (`data-pagefind-body` in `src/pages/posts/[...slug]/index
 ### Analytics
 
 ✅ **Files**:
-- `src/components/CloudflareBeacon.astro`, which `src/layouts/Layout.astro` includes - Cloudflare Web Analytics beacon (it renders only in production builds that set `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`); the loader script lives in `src/components/CloudflareBeaconScript.astro`
+- `src/components/CloudflareBeacon.astro`, which `src/custom/BodyEnd.astro` includes - Cloudflare Web Analytics beacon (it renders only in production builds that set `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`); the loader script lives in `src/components/CloudflareBeaconScript.astro`
 
 ✅ **Standard**: Yes - standard integration
 
