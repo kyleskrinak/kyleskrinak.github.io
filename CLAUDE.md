@@ -35,7 +35,7 @@ The general working rules (Following Instructions, the Blocker Resolution Protoc
 
 The site merges upstream AstroPaper with git; `UPSTREAM.md` holds the update procedure, the conflict rules, and the departures table. In a file that also exists upstream, make additions only. Replacing an upstream mechanism needs Kyle's approval, a `SITE-OVERRIDE: <what>` comment on the line above the change, and an `UPSTREAM.md` row.
 
-**Follow AstroPaper's recommendations.** AstroPaper's blog guides (https://astro-paper.pages.dev/) recommend how to configure, customize, and update the theme; read them there, not in `UPSTREAM.md` or `docs/`. Move the site closer to those recommendations, and don't act outside them. If a task the guides cover needs a step they don't recommend, stop and name the conflict to Kyle before any edit.
+**Follow AstroPaper's recommendations.** AstroPaper's blog guides (https://astro-paper.pages.dev/) recommend how to configure, customize, and update the theme. Read those recommendations in the guides themselves; `UPSTREAM.md` holds the site's update procedure and its approved departures. Move the site closer to the guides, and don't act outside them. Treat each step and departure that `UPSTREAM.md` records as approved. If a task the guides cover needs any other step they don't recommend, stop and name the conflict to Kyle before any edit.
 
 ## Git Workflow
 
