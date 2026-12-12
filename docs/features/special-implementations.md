@@ -239,8 +239,8 @@ PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN=your_token_here    # Cloudflare Web Analytics
 ✅ **Trigger**: Push to `main`, or a manual dispatch from `main`
 ✅ **Process**: GitHub Actions → Build → S3 Sync → CloudFront Invalidation
 ✅ **Cache Strategy**:
-  - `_astro/*` and `pagefind/*`: 1 year (immutable)
-  - Everything else, including HTML: 5 minutes
+  - `_astro/*` and Pagefind's hashed index files: 1 year (immutable)
+  - Everything else, including HTML and Pagefind's fixed-name files such as `pagefind-entry.json`: 5 minutes
 
 ✅ **Standard**: Yes, a standard AWS deployment pattern
 
