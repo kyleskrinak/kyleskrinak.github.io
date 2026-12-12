@@ -85,8 +85,9 @@ Git still records a reverted merge as merged, so if someone reverts an update's 
 | `src/utils/getPostPaths.ts` | Drops the repeated directory of a co-located `foo/index.md` | Keeps `/posts/foo/`, not `/posts/foo/foo/` |
 | `src/utils/slugify.ts` | "+" reads as "plus" (5ec6019) | Keeps the "Code+" tag at `/tags/code-plus/` |
 | `src/pages/robots.txt.ts` | `robots.txt` names `/sitemap.xml` | The sitemap row above |
-| `src/layouts/Layout.astro` | `<SiteHead />` (favicons, manifest, `rel="me"`, noindex, and `WebPage` JSON-LD on every page but a post), the Cloudflare beacon, trailing-slash canonicals, `rel="sitemap"` to `/sitemap.xml`, and no `favicon.svg` link | Site-only features (`WebPage` JSON-LD: 5e70a37); rule 5 for the favicon |
+| `src/layouts/Layout.astro` | `<SiteHead />` (favicons, manifest, `rel="me"`, noindex, and `WebPage` JSON-LD on every page but a post), trailing-slash canonicals, `rel="sitemap"` to `/sitemap.xml`, and no `favicon.svg` link | Site-only features (`WebPage` JSON-LD: 5e70a37); rule 5 for the favicon. SiteHead needs `noindex`, `ogType`, and `image`, and upstream's Head slot receives only `title` and `description` |
 | `src/layouts/Layout.astro`, `src/layouts/PostLayout.astro` | One `og:type` per page, from Layout's `ogType` prop; PostLayout passes `"article"` in place of a second `og:type` tag in the head slot | Open Graph gives the first of two tags preference, so upstream's post pages read as `website`; develop emitted one tag (5e70a37) |
+| `src/custom/BodyEnd.astro`, `src/custom/PostEnd.astro` | The Cloudflare beacon in BodyEnd; reply by email in PostEnd | Rule 1: upstream's slots for a site's own scripts and post footer (upstream PR 728) |
 | `src/components/Header.astro` | About dropdown and Presentations link (`HeaderSiteNav`); the skip link moves with a transform, not `top` (cdaf43c) | Site-only pages; Lighthouse non-composited animation |
 | `src/components/Breadcrumb.astro` | Underlined links (4fc1c51) | Lighthouse accessibility: links must not rely on color alone |
 | `src/components/Footer.astro` | The h-card; the "Social Links:" label (70a5e40) | Microformats; the site's wording |
@@ -95,7 +96,7 @@ Git still records a reverted merge as merged, so if someone reverts an update's 
 | `src/pages/index.astro` | The site's hero text | Rule 5: upstream's is demo text |
 | `src/pages/404.astro` | noindex,follow (871ac25); canonical points home (163b3ee) | SEO |
 | `src/pages/posts/[...page].astro`, `src/pages/tags/index.astro`, `src/pages/tags/[tag]/[...page].astro`, `src/pages/search.astro` | noindex,follow (871ac25); the search hint names npm | SEO; rule 4 |
-| `src/pages/posts/[...slug]/index.astro` | Hero image, a hero ahead of the dynamic OG card, h-entry classes and identity, reading time, reply by email, and the heading anchors' `aria-label` (455c6e4) | Site-only features; the anchor's only child is `aria-hidden` |
+| `src/pages/posts/[...slug]/index.astro` | Hero image, a hero ahead of the dynamic OG card, h-entry classes and identity, reading time, and the heading anchors' `aria-label` (455c6e4) | Site-only features; the anchor's only child is `aria-hidden` |
 | `src/pages/posts/[...slug]/_components/ShareLinks.astro` | `<NativeShare />`, the native Web Share button (f452f5b, #64), ahead of the network links; the button percent-encodes the page URL (70a5e40) | Kyle, 2026-11-03; the URL's own query string and fragment stay inside the share parameter |
 | `src/pages/posts/[...slug]/_components/AdjacentPostNav.astro` | Prev/next titles in `text-accent`, not `text-accent/85` (4fc1c51) | Kyle, 2026-11-04: upstream's `/85` measures 4.12:1 dark and 4.15:1 light; WCAG AA needs 4.5:1 |
 | `src/pages/posts/[...slug]/_components/BackToTopButton.astro` | Without the Popover API, the floating button drops its TOC attributes and label and scrolls to the top | Upstream's CSS hides the TOC panel in those browsers, such as Safari before 17, which leaves the button inert |

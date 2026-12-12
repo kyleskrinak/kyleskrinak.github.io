@@ -12,15 +12,17 @@ import { dirname, join } from 'node:path';
  * whose root `packages[""]` entry records no `overrides` key at all, so no tooling
  * compares the declared overrides against the resolved tree.
  *
- * Two real regressions motivate the assertions below:
+ * Three real regressions motivate the assertions below:
  *
  *   - 7568222 pinned js-yaml to 4.3.1 for GHSA-5p4m-2wfm-xmqj (quadratic `!!omap`
  *     CPU blowup, affected range >=4.0.0 <4.3.1). A bare tree-wide entry also
  *     dragged markdownlint-cli2 from js-yaml 5.2.2 down to 4.3.1 -- a major
  *     downgrade of a package the advisory never covered -- and `npm ls` reported
- *     ELSPROBLEMS. The nested markdownlint-cli2 exception exists solely to undo
- *     that. Renovate PR #372 later rewrote the exception back to the top-level
- *     value, recreating the exact breakage the carve-out existed to prevent.
+ *     ELSPROBLEMS. A nested markdownlint-cli2 exception undid that. Renovate PR
+ *     #372 later rewrote the exception back to the top-level value, recreating the
+ *     exact breakage the carve-out existed to prevent. The v7.2.0 theme merge
+ *     dropped both entries: @astrojs/mdx 8 no longer pulls in js-yaml 4, and
+ *     markdownlint-cli2 declares a 5.x release the advisory never covered.
  *
  *   - a5e5a21 walked the fast-uri pin across a major boundary with no human review.
  *     PR #425 moved it back to 3.x, inside ajv's ^3.0.1.
@@ -30,7 +32,7 @@ import { dirname, join } from 'node:path';
  *     green while Astro's `uneval` replacers -- which Astro wrote for v6's `js` tag -- received
  *     v5's nested `uneval` and serialized a `URL` as `["new URL(",")"]`.
  *
- * package.json cannot carry comments, which is what made the carve-out easy to
+ * package.json cannot carry comments, which is what made a carve-out easy to
  * clobber by accident. This file is where that rationale lives.
  */
 
@@ -50,7 +52,8 @@ const lock = readJson('package-lock.json');
  *   devalue (DoS), fast-uri (path traversal / host confusion),
  *   fast-xml-builder (XML injection), fast-xml-parser, flatted,
  *   brace-expansion, and postcss (XSS).
- * 7568222 -- js-yaml, GHSA-5p4m-2wfm-xmqj.
+ * 7568222 -- js-yaml, GHSA-5p4m-2wfm-xmqj. The v7.2.0 theme merge dropped its
+ *   floor with its pin, once no dependent resolved js-yaml 4.
  *
  * PR #425 dropped devalue's floor (5.8.1) along with its pin: Astro 7.4, its only
  * dependent, declares ^6.0.2, which excludes the advisory's range on its own.
@@ -74,7 +77,6 @@ const ADVISORY_FLOORS = {
 	fflate: '0.7.5',
 	flatted: '3.4.2',
 	'brace-expansion': '5.0.6',
-	'js-yaml': '4.3.1',
 	postcss: '8.5.10',
 	'postcss-selector-parser': '6.1.5',
 };
@@ -362,20 +364,6 @@ test('no nested carve-out has collapsed into its tree-wide pin', () => {
 			);
 		}
 	}
-});
-
-test('markdownlint-cli2 keeps its js-yaml 5.x carve-out', () => {
-	const carveOut = overrides['markdownlint-cli2']?.['js-yaml'];
-	assert.ok(
-		carveOut,
-		'the markdownlint-cli2 > js-yaml carve-out is missing. Without it the tree-wide ' +
-			'js-yaml pin downgrades markdownlint-cli2 across a major boundary (7568222: npm ls ELSPROBLEMS).',
-	);
-	assert.equal(
-		parseExact(carveOut, 'markdownlint-cli2 > js-yaml')[0],
-		5,
-		`markdownlint-cli2 must stay on js-yaml 5.x, got ${carveOut}`,
-	);
 });
 
 test('lockfile resolves each nested carve-out to its declared version', () => {
