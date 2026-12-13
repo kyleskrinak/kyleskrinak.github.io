@@ -18,7 +18,7 @@ This document describes how kyle.skrinak.com deploys, the AWS resources and GitH
 5. It invalidates the CloudFront path `/`.
 6. The site is live at https://kyle.skrinak.com/.
 
-The deploy stops before the build when the `CLOUDFLARE_TOKEN_PROD` secret holds no value, because `CloudflareBeacon.astro` renders the analytics beacon only when the build has the token.
+The workflow's "Check Cloudflare production token presence" step stops the deploy before the build when the `CLOUDFLARE_TOKEN_PROD` secret holds no value. The env schema in `astro.config.ts` marks the token optional, and `CloudflareBeacon.astro` renders the analytics beacon only when the build has the token, so without that step a build with no token would succeed and deploy pages with no beacon.
 
 ### Cache Headers
 
