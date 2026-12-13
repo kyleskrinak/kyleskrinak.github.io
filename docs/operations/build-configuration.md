@@ -68,39 +68,14 @@ ls -la dist/pagefind/
 
 ---
 
-## Configuration Management
+## Configuration
 
-The project uses a central configuration registry (`config/registry.mjs`) to prevent drift across environments, workflows, and documentation.
+`astro-paper.config.ts` holds the theme settings, the site URL among them, and `src/site-config.ts` holds the site-only constants. The env schema in `astro.config.ts` declares the two variables that app code reads from `astro:env/client`:
 
-### Available Commands
+- `PUBLIC_GOOGLE_SITE_VERIFICATION`, upstream's, which `src/config.ts` reads. No workflow sets it, because a DNS TXT record verifies the domain.
+- `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`, the site's, which `CloudflareBeacon.astro` reads. See [Analytics](#analytics).
 
-```bash
-npm run config:generate  # Generate environment-configuration.md from registry
-npm run config:validate  # Validate config consistency across all sources
-npm run config:inspect   # Print the configuration values
-```
-
-### Validation Coverage
-
-The validator (`npm run config:validate`) enforces consistency across:
-- Workflow environment variables ↔ Registry
-- Env schema (astro.config.ts) ↔ Registry
-- Code usage (`process.env.*`) ↔ Env schema
-- Deployment variables (GitHub vars.*) ↔ Registry
-- `environment-configuration.md` ↔ Registry
-- Fallback values in code ↔ Registry
-
-**CI Enforcement**: `pr-visual-check.yml` and `production-deploy.yml` run the validator. Drift fails the `Visual regression test` check, which `develop` requires, and stops a deploy.
-
-### When to Update Configuration
-
-1. Change value in `config/registry.mjs`
-2. Run `npm run config:generate` to update docs
-3. Run `npm run config:validate` to verify consistency
-4. Update each workflow that reads a value you changed
-5. Commit all changes together
-
-See `docs/operations/environment-configuration.md` for complete registry documentation.
+A local build needs neither. [CLAUDE.md: Configuration](../../CLAUDE.md#configuration) gives the steps for a new variable.
 
 ---
 
@@ -149,7 +124,7 @@ Centralizes the Node.js setup for the six workflows below.
 
 **Configuration**:
 - Node.js version: the action's `node-version` setting
-- npm caching: enabled
+- npm caching: the action's `cache: "npm"` setting
 - Dependency installation: each workflow runs its own `npm ci --ignore-scripts` step
 
 **Workflows that use it**:
@@ -163,18 +138,6 @@ Centralizes the Node.js setup for the six workflows below.
 **Benefits**:
 - One setup step and one `node-version` setting for the six workflows above
 - A Node.js update changes that setting once for all six; [Maintenance Guide: Quarterly](./maintenance.md#quarterly) lists the other places that set the version
-
----
-
-## Design Decisions
-
-### Location references in registry.mjs
-
-The `location` field in registry entries specifies files (e.g., `astro.config.ts`)
-without line numbers, because line numbers drift after refactors and become
-misleading. The gating expression validation in
-`config/validate.mjs` ensures correctness — file-level locations provide
-orientation without the maintenance burden of tracking line numbers.
 
 ---
 

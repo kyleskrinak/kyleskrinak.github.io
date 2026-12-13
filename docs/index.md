@@ -91,7 +91,6 @@ docs/
 │   ├── build-configuration.md
 │   ├── dependency-pins.md
 │   ├── deployment.md
-│   ├── environment-configuration.md   # config:generate writes it from config/registry.mjs
 │   ├── gitflow.md
 │   ├── maintenance.md
 │   ├── seo-thin-content-resolution.md
