@@ -109,7 +109,7 @@ Education has no admin line: each degree renders as a single heading (see `educa
 | The author note on the home page, title only | `src/components/HCard.astro` uses `src/components/AuthorNote.astro`, which uses `CurrentRole.astro` with `titleOnly` |
 | The author bio under each post, title only | `src/custom/PostEnd.astro` uses the same `AuthorNote.astro`; a post with `hideBio: true` skips it |
 
-Changing the job title in frontmatter changes all six. Before this wiring, `about.astro` carried its own hand-typed copy, and the two drifted.
+Changing the job title in frontmatter changes all six. Before this wiring, the About page carried its own hand-typed copy, and the two drifted.
 
 Only About names the employer; the home page and the post bio give the title alone (Kyle, 2026-12-13).
 
