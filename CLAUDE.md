@@ -35,11 +35,13 @@ The site merges upstream AstroPaper with git; `UPSTREAM.md` holds the update pro
 
 **Follow AstroPaper's recommendations.** AstroPaper's blog guides (https://astro-paper.pages.dev/) recommend how to configure, customize, and update the theme. Read those recommendations in the guides themselves; `UPSTREAM.md` holds the site's update procedure and its approved departures. Move the site closer to the guides, and don't act outside them. Treat each step and departure that `UPSTREAM.md` records as approved. If a task the guides cover needs any other step they don't recommend, stop and name the conflict to Kyle before any edit.
 
+**Report the AstroPaper check twice:** in the plan, before any edit, and on the final diff, before asking to commit. For every theme setting, front matter field, and upstream file the change touches, read what the guides and upstream's code say about it. When new code shows a value that upstream has a field for, read that field. Report three lists: what follows the guides, what no guide covers, and what conflicts. If a list is empty, say so.
+
 ## Git Workflow
 
 Two branches (never delete): `develop` → `main`. All changes via pull requests.
 
-**Before changes:** Docker must be running (push hooks require it). Always `git fetch origin` first. On `develop`, if a sync is pending (see below), run it before anything else. Then pull: `git pull --ff-only origin develop` (fails fast on divergence; diagnose per `--ff-only` block below). In comparisons name the **base** with its remote-tracking ref, not a local mirror: `git log origin/main..develop` (what your local develop carries that main lacks) or `git log origin/main..origin/develop` (the same for what is already pushed). `origin/main` is accurate the moment you fetch; a local `main` mirror silently goes stale.
+**Before changes:** Docker must be running (push hooks require it). Always `git fetch origin` first. On `develop`, if a sync is pending (see below), run it before anything else. Then pull: `git pull --ff-only origin develop` (fails fast on divergence; diagnose per `--ff-only` block below). In comparisons name the **base** with its remote-tracking ref, not a local mirror: `git log origin/main..develop` (what your local develop carries that main lacks) or `git log origin/main..origin/develop` (the same for what origin already has). `origin/main` is accurate the moment you fetch; a local `main` mirror silently goes stale.
 
 **After a PR merges into develop:** nothing to reconcile — `main` has not moved. Just `git fetch origin && git checkout develop && git pull --ff-only origin develop`.
 
@@ -71,7 +73,7 @@ After any code change:
 1. **Search ALL instances** — `git grep -n --untracked "pattern" -- . ':!package-lock.json'` before and after; must reach zero results outside history and posts. Run the same search over the review agents in `~/.claude/agents/` and the project memory, which live outside the repo.
 2. **Check docs and interacting systems** — read implementation first, not docs. Verify docs match code. Changed code → check docs/tests/configs; removed tool → run step 1's search for its name.
 3. **Quality gates before push** — `npm run build && npm run check:links && npm run test:visual:docker` (all must pass). Run visual tests via the Docker variant, never the bare `test:visual` — Docker and CI render the baselines, and a native macOS run produces font-rendering pixel diffs that look like regressions but aren't. New blog post exceptions: expect a canonical URL 404 (it resolves on deploy) and listing-page height diffs (update baselines with `npm run test:visual:baseline:docker` — ask first); other failures are real. **Docs-only changes** (docs/, README.md): the build must pass; the link check and visual tests are optional for trivial edits. `weightwatch.yml` monitors page weight nightly against production (real uncompressed bytes, 512KB Club methodology, including third-party trackers; it also reports transfer bytes) — not a push gate; see `scripts/check-live-weight.mjs`.
-4. Before committing, report a one-line summary of what you searched and what you fixed.
+4. Before committing, report a one-line summary of what you searched and what you fixed, then the AstroPaper check (Upstream Theme).
 
 ## Coding Rules
 
