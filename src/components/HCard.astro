@@ -14,7 +14,7 @@ import AuthorNote from "./AuthorNote.astro";
 
 <div class="h-card">
   {
-    /* The gap is 1.5rem where it fits. On narrow phones it shrinks so the row stays on one line: 9.75rem is half the combined width of the photo, the name, and the RSS icon. */
+    /* The gap is 1.5rem where it fits. On narrow phones it shrinks, which keeps the row on one line at 360px; at 320px the name wraps below the photo. 9.75rem is half the combined width of the photo, the name, and the RSS icon. */
   }
   <div
     class="mb-7 flex flex-wrap items-center gap-x-[clamp(0.5rem,50%-9.75rem,1.5rem)] gap-y-4"

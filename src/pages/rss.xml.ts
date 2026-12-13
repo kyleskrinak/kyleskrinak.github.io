@@ -1,5 +1,7 @@
 import rss from "@astrojs/rss";
 import { getCollection } from "astro:content";
+// SITE-OVERRIDE: XML escaping, for dc:creator on each item.
+import { escapeXml } from "@/utils/escapeXml";
 import { getSortedPosts } from "@/utils/getSortedPosts";
 import { getPostUrl } from "@/utils/getPostPaths";
 import config from "@/config";
@@ -21,7 +23,7 @@ export async function GET() {
       // SITE-OVERRIDE: item date is the original publish date, not upstream's modDatetime ?? pubDatetime, so a revision never re-dates a feed item.
       pubDate: new Date(data.pubDatetime),
       // SITE-OVERRIDE: the post's author; RSS's own author element takes an email address.
-      customData: `<dc:creator>${data.author}</dc:creator>`,
+      customData: `<dc:creator>${escapeXml(data.author)}</dc:creator>`,
     })),
   });
 }
