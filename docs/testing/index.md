@@ -8,12 +8,12 @@ This section covers testing strategies, test runs, and quality validation for th
 - **[Visual Regression Guide](./visual-regression.md)** - Playwright visual tests with committed baselines
 - Run with: `npm run test:visual:docker` (local) or automatic on PRs to `develop` (`pr-visual-check.yml`)
 - Status: ✅ **Active** (July 2026) - committed baselines, CI gate on PRs to develop
-- Tests 8+ key pages across multiple viewports (mobile, tablet, desktop) to catch unexpected visual changes
+- Tests 8+ key pages across multiple viewports (mobile, tablet, and desktop) to catch unexpected visual changes
 
 ### Console Error Testing
 - **Test suite**: `tests/console-errors.spec.ts`
 - Run with: `npm run test:console`
-- Catches missing resources, syntax errors, 404s
+- Catches missing resources, syntax errors, and 404s
 - Validates key pages load without JavaScript errors
 
 ### Layout Consistency Testing
@@ -34,8 +34,10 @@ This section covers testing strategies, test runs, and quality validation for th
 - **Test suites**:
   - `tests/seo/seo-meta-tags.spec.ts` - Meta tags validation
   - `tests/seo/sitemap.spec.ts` - Sitemap accuracy
+  - `tests/seo/h-card.spec.ts` and `tests/seo/h-entry.spec.ts` - Microformats on the home page and posts
+  - `tests/seo/author-identity.spec.ts` - The bio under each post, and the author on each RSS item
 - Run with: `npm run test:seo`
-- Validates proper meta tags, canonical URLs, noindex directives
+- Validates proper meta tags, canonical URLs, and noindex directives
 - Ensures sitemap excludes noindex pages
 
 ### Link Validation Testing
