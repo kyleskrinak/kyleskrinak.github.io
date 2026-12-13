@@ -5,7 +5,7 @@ IgnoreCanonicalBrokenLinks: false
 IgnoreAltMissing: false
 # alt="" is the correct markup for a decorative or placeholder image, and this
 # site has three: the lightbox <img> placeholder (script sets alt on open), the
-# hidden microformats u-photo in PostIdentity, and the homepage footer h-card
+# hidden microformats u-photo in PostIdentity, and the home page's h-card
 # photo. htmltest counts every one as "alt text empty", which put 99 errors in
 # every run and made tier 1 structurally unpassable — the early-exit fast path
 # in check-links.js was dead code and each run paid the full external sweep.
@@ -31,8 +31,8 @@ IgnoreURLs:
   - "manager-tools.com"  # Bot detection (403 to crawlers), works in real browsers
   - "tuitnutrition.com"  # Bot detection — hangs Playwright (Chromium and WebKit, up to 60s), 0.4s in curl/real browsers
 IgnoreInternalURLs:
-  # These generated files are .gitignored and absent from a plain `npm run
-  # build`; the deploy pipeline guarantees them via the ensure-release-pdfs
+  # Git ignores these generated files, and a plain `npm run build` doesn't
+  # write them; the deploy pipeline guarantees them via the ensure-release-pdfs
   # action's presence guards, so ignoring them here cannot mask a production
   # regression.
   - "/blog-archive.pdf"

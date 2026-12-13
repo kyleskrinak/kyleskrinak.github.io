@@ -59,6 +59,7 @@ Pre-1925 art in the US public domain. Dark, contemplative, atmospheric visual re
 - Citations
 - A PS where the post needs one
 - A social teaser for each platform in the table below, in that platform's register
+- A bio choice: the post ends with the short bio unless its front matter sets `hideBio: true`. Ask Kyle when the post is personal.
 
 ## Per-Platform Register for Teasers
 

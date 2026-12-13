@@ -24,10 +24,10 @@ const withSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
  * lint, `astro check`, the build, the link check, and every visual baseline in
  * silence -- pixels are identical whether or not `e-content` is on the article.
  * These assertions pin the microformat contract itself, the way h-card.spec.ts does
- * for the footer card.
+ * for the home page's card.
  *
- * No microformats parser is installed in this project, so the properties are
- * asserted through DOM selectors rather than by parsing the document.
+ * This project installs no microformats parser, so these tests assert the
+ * properties through DOM selectors rather than by parsing the document.
  */
 
 /**
@@ -64,16 +64,16 @@ test.describe('Post h-entry', () => {
 	test('p-name carries the post title', async ({ page }) => {
 		await page.goto(resolveUrl(POST_HERO_AND_TAGS), { waitUntil: 'networkidle' });
 
-		// Scoped to the h1 inside the entry on purpose: `.p-name` also matches the
-		// author anchor in the hidden identity block (and, on the homepage, the
-		// footer h-card), so a bare `.p-name` count would assert the wrong thing.
+		// The locator names the h1 inside the entry because `.p-name` also matches the
+		// author anchor in the hidden identity block (and, on the home page, the
+		// h-card), so a bare `.p-name` count would assert the wrong thing.
 		const name = page.locator('.h-entry h1.p-name');
 		await expect(name).toHaveCount(1);
 
 		const nameText = ((await name.textContent()) ?? '').trim();
 		expect(nameText.length).toBeGreaterThan(0);
-		// The document title is built from the same frontmatter, so a p-name that has
-		// drifted off the heading shows up as a mismatch here.
+		// The page builds its document title from the same frontmatter, so a p-name
+		// that has drifted off the heading shows up as a mismatch here.
 		expect(await page.title()).toContain(nameText);
 	});
 
@@ -82,7 +82,7 @@ test.describe('Post h-entry', () => {
 
 		const content = page.locator('.e-content');
 		await expect(content).toHaveCount(1);
-		// Anchored to the article element: e-content landing on a wrapper would hand
+		// This one names the article element: e-content landing on a wrapper would hand
 		// consumers the surrounding chrome (tags, share links, the email reply link)
 		// as the post.
 		await expect(page.locator('article#article.e-content')).toHaveCount(1);
@@ -116,9 +116,9 @@ test.describe('Post h-entry', () => {
 		expect(updatedAt).toBeGreaterThan(publishedAt);
 	});
 
-	test('dt-updated is absent on a post that was never revised', async ({ page }) => {
+	test('dt-updated is absent on a post with no revision', async ({ page }) => {
 		await page.goto(resolveUrl(POST_PLAIN), { waitUntil: 'networkidle' });
-		// An always-rendered dt-updated would claim every post was revised today.
+		// An always-rendered dt-updated would claim a revision today on every post.
 		await expect(page.locator('.dt-updated')).toHaveCount(0);
 	});
 
@@ -142,7 +142,7 @@ test.describe('Post h-entry', () => {
 
 		const photo = author.locator('img.u-photo');
 		await expect(photo).toHaveCount(1);
-		// Width/height are required for CLS; a hidden image is no exception, because
+		// Every image needs width/height for CLS; a hidden image is no exception, because
 		// nothing guarantees it stays hidden.
 		await expect(photo).toHaveAttribute('width', /\d+/);
 		await expect(photo).toHaveAttribute('height', /\d+/);
@@ -158,15 +158,15 @@ test.describe('Post h-entry', () => {
 		await expect(entryUrl).toHaveCount(1);
 
 		const href = await entryUrl.evaluate((el) => (el as HTMLAnchorElement).href);
-		// Path equality always holds: postUrl is built from Astro.site, so only the
-		// origin can differ between the production and local base URLs.
+		// Path equality always holds: PostIdentity.astro builds postUrl from Astro.site,
+		// so only the origin can differ between the production and local base URLs.
 		expect(withSlash(new URL(href).pathname)).toBe(withSlash(new URL(page.url()).pathname));
 
 		const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
 		expect(canonical).toBeTruthy();
 
 		// Full-URL equality only where the canonical still names this page's own path.
-		// postUrl deliberately ignores a frontmatter canonicalURL override (see the
+		// postUrl ignores a frontmatter canonicalURL override (see the
 		// comment in PostIdentity.astro), so an unconditional comparison would fire on
 		// the first post that points its canonical at an external original. No post
 		// overrides it today, so this branch always runs.
@@ -215,8 +215,8 @@ test.describe('Post h-entry', () => {
 		const featured = page.locator('.h-entry img.u-featured');
 		await expect(featured).toHaveCount(1);
 
-		// Deliberate placement, per the layout comment: the representative image is
-		// declared once inside the h-entry but outside the body, not duplicated into it.
+		// Per the layout comment, the h-entry declares the representative image once,
+		// outside the body, so the body holds no copy of it.
 		await expect(page.locator('.e-content .u-featured')).toHaveCount(0);
 	});
 
@@ -226,8 +226,8 @@ test.describe('Post h-entry', () => {
 	});
 
 	// Cards are summaries, not entries. Note these pages *do* carry .dt-published
-	// (Card.astro renders Datetime) and .p-category (Tag.astro is reused there), so
-	// only the h-entry root can be asserted here -- with no microformat root above
+	// (Card.astro renders Datetime) and .p-category (Tag.astro renders there too), so
+	// these tests can assert only the h-entry root -- with no microformat root above
 	// them, a parser ignores those properties.
 	//
 	// The loop generates one test per page; it does not run both pages inside one

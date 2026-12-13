@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
+import { escapeXml } from "@/utils/escapeXml";
 import { getSortedPosts } from "@/utils/getSortedPosts";
 import { getPostUrl } from "@/utils/getPostPaths";
 import config from "@/config";
@@ -31,20 +32,6 @@ import presentations from "@/data/presentations.json";
  * omit the element rather than invent one. Omission is valid per the sitemaps.org
  * schema.
  */
-
-// XML predefined entities. `new URL().href` percent-encodes most delimiters but
-// leaves `&` intact, so one query-string URL would otherwise invalidate the whole
-// document — a parse error takes the entire sitemap down, not just that entry.
-const XML_ENTITIES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&apos;",
-};
-
-const escapeXml = (value: string) =>
-  value.replace(/[&<>"']/g, char => XML_ENTITIES[char]);
 
 /**
  * Returns a W3C datetime at day precision. The sitemaps.org schema accepts a full
@@ -126,6 +113,9 @@ export const GET: APIRoute = async ({ site }) => {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${entries
   .map(({ path, lastmod }) => {
+    // `new URL().href` percent-encodes most delimiters but leaves `&` intact, so
+    // one query-string URL would otherwise invalidate the whole document — a parse
+    // error takes the entire sitemap down, not just that entry.
     const loc = `    <loc>${escapeXml(new URL(path, site).href)}</loc>`;
     const mod = lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : "";
     return `  <url>\n${loc}${mod}\n  </url>`;
