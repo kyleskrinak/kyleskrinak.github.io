@@ -19,11 +19,11 @@ export default [
   },
   { rules: { "no-console": "error" } },
   // SITE-OVERRIDE: no-console allowances. Site code reports through
-  // console.warn and console.error; CLI tooling, build and config scripts, and
-  // test specs write to the console as part of their job.
+  // console.warn and console.error; CLI tooling, build scripts, and test specs
+  // write to the console as part of their job.
   { rules: { "no-console": ["error", { allow: ["warn", "error"] }] } },
   {
-    files: ["scripts/**", "config/**", "tests/**"],
+    files: ["scripts/**", "tests/**"],
     rules: { "no-console": "off" },
   },
   { ignores: ["dist/**", ".astro/**", "public/pagefind/**"] },

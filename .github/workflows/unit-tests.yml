@@ -54,6 +54,3 @@ jobs:
       # pr-visual-check.yml doesn't cover.
       - name: Build site
         run: npm run build:ci
-        env:
-          BUILD_ENV: production
-          SITE_URL: https://kyle.skrinak.com/

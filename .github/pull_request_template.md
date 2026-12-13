@@ -31,7 +31,7 @@ Brief summary of the changes in this PR.
 
 ### Configuration
 
-- [ ] A config change follows `CLAUDE.md` (Configuration) and passes `npm run config:validate` (if config changed).
+- [ ] A config change follows the Configuration section of `CLAUDE.md` (if config changed).
 
 ### Documentation
 

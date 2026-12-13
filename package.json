@@ -43,9 +43,6 @@
     "htmltest:verbose": "htmltest -l 3",
     "check:links": "node scripts/check-links.js",
     "audit:deps": "node scripts/audit-deps.mjs",
-    "config:generate": "node config/generate-docs.mjs",
-    "config:validate": "node config/validate.mjs",
-    "config:inspect": "node config/inspect.mjs",
     "prepare": "husky"
   },
   "dependencies": {

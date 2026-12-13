@@ -78,11 +78,6 @@ npm run check:links      # Two-tier link checking (htmltest + Playwright)
 npm run check:live-weight # Nightly live page-weight check against production (see weightwatch.yml)
 npm run test:console     # Check for console errors
 npm run test:visual:docker # Visual regression testing (Docker, matches CI)
-
-# Configuration management
-npm run config:generate  # Generate configuration docs
-npm run config:validate  # Validate config consistency
-npm run config:inspect   # Debug configuration values
 ```
 
 ## 🧪 Testing & Quality Assurance
@@ -121,7 +116,6 @@ Full detail: **[Supply-Chain Security](./docs/operations/supply-chain.md)** · [
 ```
 /
 ├── design/                  # 🎨 Graphic source files (the build leaves them out)
-├── config/                  # Config registry (config/registry.mjs)
 ├── docs/                    # 📚 All documentation (see docs/index.md)
 ├── src/
 │   ├── content/
@@ -160,7 +154,7 @@ See [CHANGELOG.md](./CHANGELOG.md) "Jekyll → Astro Migration" section for Jeky
 
 Changes flow through two long-lived branches:
 
-1. **develop** — all new work lands here through PRs, which run the build, config-validate, visual-regression, unit, and signature checks; the unit and signature checks run again on every push
+1. **develop** — all new work lands here through PRs, which run the build, visual-regression, unit, and signature checks; the unit and signature checks run again on every push
 2. **main** — takes a promotion PR from develop, which runs no checks; each merge runs the production deploy to AWS S3 + CloudFront with CDN invalidation
 
 See [Deployment Guide](./docs/operations/deployment.md) for details.

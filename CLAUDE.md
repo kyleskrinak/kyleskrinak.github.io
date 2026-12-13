@@ -5,10 +5,10 @@
 
 ## Forbidden Directories
 DO NOT read or reference files in:
-- `node_modules/`, `vendor/`, `.git/`
-- `dist/`, `build/`, `coverage/`
+- `node_modules/`, `vendor/`, and `.git/`
+- `dist/`, `build/`, and `coverage/`
 - `docs/` (unless Kyle asks for them — exceptions: the resume reads that `.claude/rules/resume-source.md` names, and the change-time search in Verification Protocol step 1 with the fixes to its hits, are always in scope)
-- `*.log`, `*.lock`, package-lock.json
+- `*.log`, `*.lock`, and package-lock.json
 
 ---
 
@@ -26,10 +26,8 @@ The general working rules (Following Instructions, the Blocker Resolution Protoc
 
 ## Configuration
 
-**Single Source of Truth:** `config/registry.mjs`. After any config change, run `npm run config:generate && npm run config:validate`, update the workflows, and commit them together.
-- **New env var:** add to `astro.config.ts` env schema + registry + affected workflows, then validate.
-- **URL change:** update registry + workflows + the `astro-paper.config.ts` fallback; validate.
-- **Where settings live:** theme settings in `astro-paper.config.ts` (upstream's file, which upstream's `src/config.ts` reads); site-only constants in `src/site-config.ts`.
+- **Where settings live:** theme settings, the site URL among them, in `astro-paper.config.ts` (upstream's file, which upstream's `src/config.ts` reads); site-only constants in `src/site-config.ts`.
+- **New env var:** when app code reads it, declare it in the `astro.config.ts` env schema and import it from `astro:env`. Set it in each workflow whose build reads it.
 
 ## Upstream Theme (AstroPaper)
 
@@ -89,7 +87,7 @@ After any code change:
 
 ## Review Response Protocol
 
-Fix the **pattern** (all instances of the same issue class), not just the one flagged line. When removing a tool, run Verification step 1's search for its name and update every hit outside history and posts. For workflow changes, verify conditional logic — `continue-on-error` + `if: failure()` won't fire as expected; capture exit codes explicitly. Run the Verification Protocol before committing.
+Fix the **pattern** (all instances of the same issue class), not just the one line a reviewer flagged. When removing a tool, run Verification step 1's search for its name and update every hit outside history and posts. For workflow changes, verify conditional logic — `continue-on-error` + `if: failure()` won't fire the way it reads; capture exit codes explicitly. Run the Verification Protocol before committing.
 
 If stuck in 10+ rounds of similar fixes or environment-specific drift: STOP. Propose a root-cause abstraction before addressing individual lines.
 

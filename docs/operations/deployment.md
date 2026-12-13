@@ -12,13 +12,13 @@ This document describes how kyle.skrinak.com deploys, the AWS resources and GitH
 ### Process
 
 1. A promotion PR merges into `main`, or someone runs the workflow by hand: Actions → Production (AWS S3 + CloudFront) → Run workflow, from `main`. The `production` environment accepts deploys from `main` only, so a dispatch from any other branch fails.
-2. The workflow validates the config registry and builds the site with `npm run build:ci`.
+2. The workflow builds the site with `npm run build:ci`.
 3. It refreshes the archive and resume PDFs through `ensure-release-pdfs`, which regenerates a PDF only when its source changed and keeps each one in a GitHub release (`archive-pdfs`, `resume-pdf`).
 4. It assumes the deploy role through GitHub OIDC and syncs `dist/` to S3 in two passes (see [Cache Headers](#cache-headers)).
 5. It invalidates the CloudFront path `/`.
 6. The site is live at https://kyle.skrinak.com/.
 
-The deploy stops before the build when the `CLOUDFLARE_TOKEN_PROD` secret holds no value, because `config/registry.mjs` marks the analytics token required in production.
+The workflow's "Check Cloudflare production token presence" step stops the deploy before the build when the `CLOUDFLARE_TOKEN_PROD` secret holds no value. The env schema in `astro.config.ts` marks the token optional, and `CloudflareBeacon.astro` renders the analytics beacon only when the build has the token, so without that step a build with no token would succeed and deploy pages with no beacon.
 
 ### Cache Headers
 
@@ -127,7 +127,7 @@ GitHub supplies `GITHUB_TOKEN` to every run; it needs no entry.
 
 ## Environment Variables
 
-[GitFlow: Environment Variables](./gitflow.md#environment-variables) covers local builds and the config registry.
+[Build & Configuration Guide: Configuration](./build-configuration.md#configuration) lists the variables that app code reads, and [GitFlow: Environment Variables](./gitflow.md#environment-variables) covers local builds.
 
 **How Analytics Work**:
 - The Cloudflare beacon loads only in production (`import.meta.env.PROD === true`) when the build sets the token

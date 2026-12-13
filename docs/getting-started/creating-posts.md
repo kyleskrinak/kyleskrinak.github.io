@@ -71,7 +71,7 @@ The page's `Status` moves through five values: `idea`, `drafting`, `ready to pos
 
 **Setup:** the command reads two variables from your shell.
 
-- `NOTION_API_TOKEN`: the internal integration token from Notion's integration settings. Keep it in the macOS Keychain, and export it from `~/.zshrc`:
+- `NOTION_API_TOKEN`: the internal integration token from Notion's integration settings. Connect the integration to the Blog Backlog database only, not to the whole workspace. Keep the token in the macOS Keychain, and export it from `~/.zshrc`:
 
   ```bash
   # Once: store the token. The command prompts for it.
@@ -81,7 +81,7 @@ The page's `Status` moves through five values: `idea`, `drafting`, `ready to pos
   export NOTION_API_TOKEN="$(security find-generic-password -a "$USER" -s notion-api-token -w)"
   ```
 
-- `NOTION_BLOG_BACKLOG_DATA_SOURCE_ID`: the Blog Backlog's data source ID, which `config/registry.mjs` lists. The ID isn't a secret, so a plain `export` line in `~/.zshrc` works.
+- `NOTION_BLOG_BACKLOG_DATA_SOURCE_ID`: the Blog Backlog's data source ID, `89a69798-d03b-4ebb-8a7e-1259c0cc1c7a`. The ID isn't a secret, so a plain `export` line in `~/.zshrc` works.
 
 **Workflow:**
 

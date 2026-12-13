@@ -19,12 +19,6 @@ jobs:
     permissions:
       contents: write # ensure-release-pdfs reads/writes the release backing stores
       id-token: write # OIDC -> AWS needs it
-    # One canonical site URL for the whole job. The PDF builders need it as much
-    # as the site build does, and step-level env does not reach the `run:` steps
-    # inside a composite action, so scoping it per-step left the PDF step relying
-    # on the script's fallback instead of this value.
-    env:
-      SITE_URL: https://kyle.skrinak.com/
     steps:
       - name: Checkout
         # SHA pin (v4).
@@ -36,13 +30,10 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      - name: Validate configuration registry
-        run: npm run config:validate
-
       - name: Check Cloudflare production token presence
-        # config/registry.mjs marks the token required in production, so the
-        # deploy stops here, before the build and the S3 sync, when the secret
-        # is missing or empty.
+        # CloudflareBeacon.astro renders the analytics beacon only when the
+        # build has the token, so the deploy stops here, before the build and
+        # the S3 sync, when the secret holds no value.
         run: |
           if [ -z "${PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN:-}" ]; then
             echo "::error::The production Cloudflare token holds no value. Set the CLOUDFLARE_TOKEN_PROD repo secret."
@@ -55,8 +46,6 @@ jobs:
       - name: Build site
         run: npm run build:ci
         env:
-          BUILD_ENV: production
-          SITE_URL: https://kyle.skrinak.com/
           PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_TOKEN_PROD }}
 
       # Runs AFTER the build: renders the PDFs from the built dist/ and writes
@@ -64,12 +53,12 @@ jobs:
       # archive-pdfs / resume-pdf release tags as its backing stores.
       - name: Ensure archive PDFs
         uses: ./.github/actions/ensure-release-pdfs
-        # SITE_URL comes from the job-level env above. The presentations PDF
-        # assembles its pages at the local server root, so it has no rendered
-        # page to read the public origin from and needs that value.
-        # build-archive-pdf.mjs ignores it: it reads the origin out
-        # of the print CSS of the page it is rendering, so the links it rewrites
-        # and the URLs that page suppresses cannot disagree.
+        # The presentations PDF assembles its pages at the local server root,
+        # so it has no rendered page to read the public origin from.
+        # resolveSiteUrl() in scripts/lib/pdf-helpers.mjs gives it the
+        # production URL. build-archive-pdf.mjs reads the origin out of the
+        # print CSS of the page it renders, so the links it rewrites and the
+        # URLs that page suppresses can't disagree.
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag: archive-pdfs
@@ -94,7 +83,7 @@ jobs:
             npm run archive:presentations -- --output dist/presentations-archive.pdf
 
       # The resume hash list includes the shared rendering inputs the print
-      # route renders through (Layout, global CSS, site config, content
+      # route renders through (Layout, global CSS, site config, and content
       # schema) — a change to any of these alters the printed page. It also
       # includes the placeholder expanders, which build the lead heading,
       # employer lines, and education section out of the frontmatter: a change

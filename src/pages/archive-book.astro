@@ -3,8 +3,8 @@
  * Print source for the complete-archive PDF book.
  *
  * This page assembles every genuinely-live post into a single, self-describing
- * document sized for a 6x9in trade book. It is NOT meant to be browsed: it is
- * `noindex`, excluded from the sitemap, and carries no Pagefind body marker.
+ * document in a 6x9in trade-book format. It serves only the PDF: it carries
+ * `noindex` and no Pagefind body marker, and the sitemap leaves it out.
  * `scripts/build-archive-pdf.mjs` renders it to a PDF (default
  * public/blog-archive.pdf; the CI deploy writes it into dist/ via --output).
  *
@@ -44,15 +44,17 @@ const firstYear = posts.length
 const lastYear = posts.length
   ? new Date(posts[posts.length - 1].data.pubDatetime).getFullYear()
   : firstYear;
-// Date the content was last updated (latest post's modDatetime or pubDatetime). Using
-// the content date — not today's clock — keeps the printed "current as of" date
-// stable across re-exports, so the visible colophon only changes on real content
-// updates. NOTE: this does NOT make the PDF byte-identical — Chromium stamps a
-// wall-clock /CreationDate + /ModDate into every render, so re-runs always differ
-// at the byte level. That byte-instability is why the deploy pipeline keys
-// regeneration on a content hash, not the PDF bytes: CI regenerates and re-uploads
-// the PDF to its release-backed store only when post content changes. The PDF is
-// untracked — never commit the binary (see .github/actions/ensure-archive-pdfs).
+// The date of the latest content change: the latest post's modDatetime or
+// pubDatetime. The content date, not today's clock, keeps the colophon's
+// "current as of" date stable across re-exports, so the visible colophon changes
+// only on real content updates. NOTE: this does NOT make the PDF byte-identical:
+// Chromium stamps a wall-clock /CreationDate + /ModDate into every render, so
+// re-runs always differ at the byte level. That byte-instability is why the
+// deploy pipeline keys regeneration on a content hash, not the PDF bytes: CI
+// regenerates and re-uploads the PDF to its release-backed store only when one
+// of its hash-paths changes, such as a post or this page. Git doesn't track the
+// PDF, so never commit the binary (see the ensure-release-pdfs step in
+// .github/workflows/production-deploy.yml).
 const latestContent = posts.reduce((max, p) => {
   const t = new Date(p.data.modDatetime || p.data.pubDatetime).getTime();
   return t > max ? t : max;
@@ -62,18 +64,18 @@ const currentAsOf = posts.length
   : fmtDate(new Date());
 const title = `${config.site.author} — Collected Writing`;
 
-// Printed link destinations for the PDF archive.
+// Link destinations that the PDF archive prints.
 //
-// External URLs are printed after the link text, because the live site may be
-// gone by the time someone reads the paper copy. Same-origin URLs are NOT
-// printed: the 4.75in text column breaks them mid-word, and Google extracts
-// those truncated fragments from the PDF text layer as phantom URLs, which then
+// The PDF prints each external URL after its link text, because the live site
+// may be gone by the time someone reads the paper copy. It does NOT print
+// same-origin URLs: the 4.75in text column breaks them mid-word, and Google
+// extracts those fragments from the PDF text layer as phantom URLs, which then
 // surface in Search Console as "Not found (404)". The href stays intact as a
 // live PDF link annotation, so digital readers lose nothing.
 //
-// Interpolated rather than static because config.site.url follows SITE_URL, which
-// every build workflow sets to the production origin but a local build can
-// override. Both schemes are excluded in case older content links over http.
+// The selectors take the host from config.site.url, which src/config.ts reads
+// from astro-paper.config.ts, so the site URL lives in one place. They exclude
+// both schemes in case older content links over http.
 //
 // Each exclusion pins the character after the host to a real URL delimiter
 // rather than matching the bare host as a prefix. A bare prefix would also
@@ -81,10 +83,12 @@ const title = `${config.site.author} — Collected Writing`;
 // whose URLs SHOULD print. The exact-match clause is not decorative: content
 // links to the bare origin with no path, which a delimiter-only match would
 // start printing and truncating.
-// Parsed rather than sliced with regex. The PDF builder reads these exclusions
-// back and stops its host capture at the first "/", so anything but a bare host
-// here makes the two disagree: a SITE_URL carrying a pathname would leave the
-// path in the selector while the builder saw only the host, and every
+//
+// The code parses the URL instead of slicing it with a regex. The PDF builder
+// reads these exclusions back and stops its host capture at the first "/", so
+// anything but a bare host here makes the two disagree: a site URL with a
+// pathname would leave the path in the selector while the builder saw only the
+// host, and every
 // same-origin link would miss its own exclusion and print a truncating URL —
 // the defect the exclusions exist to prevent. Parsing also lowercases the host
 // (CSS attribute selectors are case-sensitive; hosts are not) and normalizes
@@ -233,7 +237,7 @@ const printedUrlCss = `
         color: #555;
       }
 
-      /* Keep headings with following content; avoid orphaned media */
+      /* Keep headings with the content that follows, and keep media whole */
       h1,
       h2,
       h3,
@@ -265,7 +269,7 @@ const printedUrlCss = `
         color: inherit;
         text-decoration: none;
       }
-      /* Fallback rendered in place of non-printable embeds by the build script */
+      /* The build script renders this fallback in place of non-printable embeds */
       .print-embed-fallback {
         border: 1px solid #999;
         padding: 0.12in;
@@ -310,25 +314,24 @@ const printedUrlCss = `
     <section class="colophon">
       <h2>About this book</h2>
       <p>
-        This is a complete archive of the writing published at {siteHost},
-        current as of {currentAsOf}. It contains {posts.length} pieces written between
-        {firstYear} and {lastYear}, arranged in the order they were written,
-        oldest first.
+        This is a complete archive of the writing {config.site.author} published at
+        {siteHost}, current as of {currentAsOf}. It contains {posts.length} pieces
+        from {firstYear} to {lastYear}, oldest first.
       </p>
       <p>
-        Nothing else is needed to read it. This single file is self-contained:
-        the words and images are all here. You do not need the website, any
-        account, or any special software beyond whatever you are already using
-        to view this page.
+        Reading it takes nothing else. This single file is self-contained: the
+        words and images are all here. You do not need the website, any account,
+        or any special software beyond whatever you are already using to view
+        this page.
       </p>
       <p>
-        It was made so that the writing would remain readable on its own, apart
-        from any website that may or may not still exist when you find this.
+        This book keeps the writing readable on its own, apart from any website
+        that may or may not still exist when you find this.
       </p>
       <p>
-        Written by {config.site.author}. Where a piece links to a video or other
-        online material that cannot be printed, the web address is shown in its
-        place so the reference is preserved.
+        Where a piece links to a video or other online material that does not
+        print, the book shows the web address in its place, so the reference
+        remains.
       </p>
     </section>
 
