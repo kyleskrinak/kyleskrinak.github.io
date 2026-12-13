@@ -67,9 +67,9 @@ Git still records a reverted merge as merged, so if someone reverts an update's 
 
 | File | What | Why |
 |---|---|---|
-| `astro-paper.config.ts` | The site's values; `site.url` reads `SITE_URL`, falling back to production | Rule 3. `config/validate.mjs` checks the fallback against `config/registry.mjs` |
+| `astro-paper.config.ts` | The site's values | Rule 3 |
 | `astro.config.ts` | No `@astrojs/sitemap`; the site serves `/sitemap.xml` | Kyle, 2026-11-03: `@astrojs/sitemap` can only write `sitemap-index.xml` plus numbered files |
-| `astro.config.ts` | `trailingSlash: "always"` and an explicit `base: "/"` | S3 and CloudFront directory URLs and canonicals; `config/validate.mjs` reads `base` |
+| `astro.config.ts` | `trailingSlash: "always"` | S3 and CloudFront directory URLs and canonicals |
 | `astro.config.ts` | Markdown plugins: remarkResumeSections, remarkDirective with remarkCards, remarkFacets, and rehypeImageOptimization | Resume sections, `:::cards`, and facets are site-only content features |
 | `astro.config.ts` | IBM Plex Mono, from local files, in the Fonts API list | The OG card designs; Google's copy lacks U+2011, which the home card sets |
 | `astro.config.ts` | Sharp `limitInputPixels`, constrained responsive images, the site env schema, and `DISABLE_DEV_TOOLBAR` | Site build and deploy settings |

@@ -31,14 +31,7 @@ import { remarkCards } from "./src/lib/remark-cards.mjs";
 import { rehypeImageOptimization } from "./src/lib/rehype-components";
 import config from "./astro-paper.config";
 
-// SITE-OVERRIDE: explicit base, which config/validate.mjs reads.
-// The site deploys to the root of kyle.skrinak.com (S3 + CloudFront), never to a
-// subpath, so base stays "/". Canonical URLs, asset paths, and link validation all assume it.
-// See: docs/operations/deployment.md.
-const base = "/";
-
 export default defineConfig({
-  base,
   site: config.site.url,
   // SITE-OVERRIDE: trailing slashes, for the S3 and CloudFront canonical URLs.
   trailingSlash: "always",
@@ -150,31 +143,10 @@ export default defineConfig({
         context: "client",
         optional: true,
       }),
-      // SITE-OVERRIDE: site env vars (Cloudflare analytics, BUILD_ENV, SITE_URL).
+      // SITE-OVERRIDE: the Cloudflare analytics token.
       PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: envField.string({
         access: "public",
         context: "client",
-        optional: true,
-      }),
-      // BUILD_ENV and SITE_URL are "type-system only" entries. This schema
-      // declares them for validation, and astro-paper.config.ts reads them from
-      // process.env (not astro:env), because that file runs at build
-      // initialization, before Astro env is available. config/validate.mjs checks
-      // the hardcoded fallbacks in astro-paper.config.ts against the registry to
-      // prevent drift.
-      //
-      // access: "secret" here is NOT a credential classification; these values
-      // aren't sensitive. "secret" (vs "public") keeps Astro from inlining these
-      // vars into client-side JavaScript bundles. Only the build reads them.
-      BUILD_ENV: envField.string({
-        access: "secret", // prevents client bundling — not a credential (see comment above)
-        context: "server",
-        optional: true,
-        default: "production",
-      }),
-      SITE_URL: envField.string({
-        access: "secret", // prevents client bundling — not a credential (see comment above)
-        context: "server",
         optional: true,
       }),
     },

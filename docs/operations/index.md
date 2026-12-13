@@ -8,8 +8,7 @@ This section covers deploying, maintaining, and troubleshooting the Astro blog i
 
 ## Build & Configuration
 
-- **[Build & Configuration Guide](./build-configuration.md)** - Build scripts, Pagefind setup, and debugging
-- **[Environment Configuration Reference](./environment-configuration.md)** - Which environment variables each workflow and the local build set; `npm run config:generate` writes it from `config/registry.mjs`
+- **[Build & Configuration Guide](./build-configuration.md)** - Build scripts, configuration, Pagefind setup, and debugging
 
 ## SEO
 
@@ -32,14 +31,14 @@ gh pr create --base main --head develop
 
 ## Security & Dependencies
 
-- **[Supply-Chain Security](./supply-chain.md)** - Single source of truth: Renovate, pre-install audit, CI gates, and manually maintained SHA pins
+- **[Supply-Chain Security](./supply-chain.md)** - Single source of truth: Renovate, pre-install audit, CI gates, and the SHA pins that Renovate doesn't manage
 - **[Dependency Pins](./dependency-pins.md)** - npm `overrides` for transitive CVE advisories
 
 ## Key Information
 
 **Production Environment**:
 - URL: https://kyle.skrinak.com/
-- Deployed on: AWS S3 + CloudFront
+- Hosting: AWS S3 and CloudFront
 - Triggers on: a push to `main`, or a manual run from `main`
 
 ---

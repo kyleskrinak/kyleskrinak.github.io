@@ -10,7 +10,7 @@ This document defines the branching strategy and PR workflow for the kyleskrinak
 
 ## Key Rules
 
-1. **Every change goes through a PR to `develop`**: Work on a feature branch off `develop`, push it, and open a PR to `develop`. `develop` requires three checks to pass: `Run unit tests`, `Verify npm package signatures`, and `Visual regression test`, which covers the build, config validation, and the visual and SEO tests.
+1. **Every change goes through a PR to `develop`**: Work on a feature branch off `develop`, push it, and open a PR to `develop`. `develop` requires three checks to pass: `Run unit tests`, `Verify npm package signatures`, and `Visual regression test`, which covers the build and the visual and SEO tests.
 2. **No direct pushes to `develop`**: The post-promotion sync is the only direct push. It fast-forwards `develop` to `main`'s promotion merge, which adds no code.
 3. **`main` is production**: Requires a PR; promotion PRs come from `develop`. The PR runs no checks, because each PR into `develop` already ran them on the same code.
 4. **Flow is linear**: feature branch → `develop` → `main`.
@@ -33,7 +33,7 @@ If the second command prints a commit, run [Sync Branches After a Promotion](#sy
 flowchart LR
   S0["fetch; run the sync if one is pending"] --> S1["feature branch off develop"]
   S1 --> E{"what changes?"}
-  E -- config --> A1["config/registry.mjs, config:generate, config:validate, workflows, one commit"]
+  E -- config --> A1["astro-paper.config.ts or src/site-config.ts; a new env var also needs the env schema and its workflows"]
   E -- upstream file --> A2["additions only, or a SITE-OVERRIDE comment and an UPSTREAM.md row"]
   E -- anything else --> A3["edit"]
   A1 --> S2["gates: build, check:links, test:visual:docker"]
@@ -81,7 +81,7 @@ gh pr create --base main --head develop --title "Promote develop to main: sitema
 ```
 
 **The edit step** follows two rules in CLAUDE.md:
-- A config change starts in `config/registry.mjs`, then runs `npm run config:generate && npm run config:validate`, and updates the affected workflows in the same commit ([Configuration](../../CLAUDE.md#configuration)).
+- A theme setting, the site URL among them, goes in `astro-paper.config.ts`, and a site-only constant goes in `src/site-config.ts`. A new env var also needs an entry in the `astro.config.ts` env schema and in each workflow whose build reads it ([Configuration](../../CLAUDE.md#configuration)).
 - A file that also exists in upstream AstroPaper takes additions only. Replacing an upstream mechanism needs Kyle's approval, a `SITE-OVERRIDE` comment, and an UPSTREAM.md row ([Upstream Theme](../../CLAUDE.md#upstream-theme-astropaper)).
 
 The gates in step 3 come from [CLAUDE.md's Verification Protocol](../../CLAUDE.md#verification-protocol), which also says when a docs-only change may skip some of them.
@@ -145,7 +145,7 @@ Never delete `develop` or `main`; branch protection blocks it on origin.
 
 ## Environment Variables
 
-[`config/registry.mjs`](../../config/registry.mjs) defines every build variable, and [Environment Configuration](./environment-configuration.md), which `npm run config:generate` writes, shows where each one applies. A local build needs no `.env`: both values in `.env.example` are optional and blank.
+The [Build & Configuration Guide](./build-configuration.md#configuration) lists the variables that app code reads. A local build needs no `.env`: both values in `.env.example` are optional and blank.
 
 The [Deployment Guide](./deployment.md#github-repository-configuration) lists each repo variable and secret the workflows read. `production-deploy.yml` passes the `CLOUDFLARE_TOKEN_PROD` secret to the build as `PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN`.
 

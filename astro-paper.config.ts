@@ -1,15 +1,10 @@
 import { defineAstroPaperConfig } from "./src/types/config";
 
-// SITE-OVERRIDE: site.url reads SITE_URL. pr-visual-check.yml and
-// production-deploy.yml set it; linkwatch.yml and local dev fall back to the
-// production URL. config/validate.mjs checks the fallback against
-// config/registry.mjs.
-const siteUrl = process.env.SITE_URL || "https://kyle.skrinak.com/";
 const title = "Screenack";
 
 export default defineAstroPaperConfig({
   site: {
-    url: siteUrl,
+    url: "https://kyle.skrinak.com/",
     title,
     description:
       "What I learn by doing: web platforms, security, AI-assisted development and stuff.",

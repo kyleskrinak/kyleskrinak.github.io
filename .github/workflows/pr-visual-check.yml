@@ -31,14 +31,8 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      - name: Validate configuration registry
-        run: npm run config:validate
-
       - name: Build site (PR code)
         run: npm run build:ci
-        env:
-          BUILD_ENV: production
-          SITE_URL: https://kyle.skrinak.com/
 
       # Only the SEO step runs a browser on the runner. The visual step brings its own
       # browsers in the Playwright Docker image.
@@ -65,10 +59,11 @@ jobs:
             exit 1
           }
 
-      # The seo project asserts machine-readable markup contracts (robots directives,
-      # canonical URLs, the representative h-card) that pixel baselines cannot see: a
-      # screenshot diff can't see a missing p-name or a wrong u-url. It ran only as a
-      # local script before, so those assertions gated nothing.
+      # The seo project asserts machine-readable markup contracts that pixel
+      # baselines can't see: robots directives, canonical URLs, and the
+      # representative h-card. A screenshot diff can't see a missing p-name or a
+      # wrong u-url. It ran only as a local script before, so those assertions
+      # gated nothing.
       - name: Run SEO and markup contract tests
         run: npm run test:seo
         env:

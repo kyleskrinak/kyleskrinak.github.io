@@ -1,18 +1,16 @@
 // infra/cloudfront/enable-logging.sh edits the production distribution, so this
 // file pins its AWS-free parts: the .Logging transform, the backstop that
 // refuses an update touching anything else, the log delivery grant, a failed
-// read stopping the script, agreement with config/registry.mjs, input
-// validation, argument parsing that stops before any AWS call, and the
-// confirmation prompt. Sourcing the script defines its functions without
-// running main. The config below is synthetic; a real one carries the
-// certificate ARN and account ID.
+// read stopping the script, input validation, argument parsing that stops
+// before any AWS call, and the confirmation prompt. Sourcing the script
+// defines its functions without running main. The config below is synthetic;
+// a real one carries the certificate ARN and account ID.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ConfigRegistry } from '../../config/registry.mjs';
 
 const SCRIPT = join(process.cwd(), 'infra/cloudfront/enable-logging.sh');
 
@@ -90,26 +88,6 @@ describe('enable-logging.sh', () => {
 			assert.equal(r.status, 0, r.stderr);
 			assert.deepEqual(JSON.parse(r.stdout), CONFIG);
 		});
-	});
-
-	// The registry documents the live setup; the script's defaults create it.
-	it('matches the registry entry for distribution, bucket, prefix, region, and retention', () => {
-		const reg = ConfigRegistry.deployment['production-deploy'].accessLogging;
-		const r = bash(
-			'jq -n --arg d "$DISTRIBUTION_ID" --arg r "$BUCKET_REGION" --arg t "$LOG_RETENTION_DAYS" --argjson l "$(desired_logging_json)" \'{d: $d, r: $r, t: $t, l: $l}\'',
-		);
-		assert.equal(r.status, 0, r.stderr);
-		const got = JSON.parse(r.stdout);
-		assert.deepEqual(
-			{ distributionId: got.d, bucket: got.l.Bucket, prefix: got.l.Prefix, region: got.r, retentionDays: Number(got.t) },
-			{
-				distributionId: reg.distributionId,
-				bucket: `${reg.bucket}.s3.amazonaws.com`,
-				prefix: reg.prefix,
-				region: reg.region,
-				retentionDays: reg.retentionDays,
-			},
-		);
 	});
 
 	it('honors LOG_BUCKET and LOG_PREFIX overrides', () => {
