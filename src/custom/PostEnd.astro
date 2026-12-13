@@ -4,13 +4,40 @@
 // here; use `post` to skip some posts. This file is yours: AstroPaper
 // never changes it after release.
 import type { CollectionEntry } from "astro:content";
+import { getRelativeLocaleUrl } from "astro:i18n";
+import AuthorNote from "@/components/AuthorNote.astro";
 import ReplyViaEmail from "@/components/ReplyViaEmail.astro";
+import config from "@/config";
 
 type Props = {
   post: CollectionEntry<"posts">;
 };
 
 const { post } = Astro.props;
+
+const aboutHref = getRelativeLocaleUrl(
+  Astro.currentLocale ?? config.site.lang,
+  "about"
+);
 ---
 
+{
+  /* The author bio. A post drops it with `hideBio: true` in its front matter. */
+}
+{
+  !post.data.hideBio && (
+    <div class="mb-4">
+      <a
+        href={aboutHref}
+        rel="author"
+        class="hover:text-accent font-semibold underline decoration-dashed underline-offset-4"
+      >
+        {config.site.author}
+      </a>
+      <p class="mt-1 text-sm opacity-80">
+        <AuthorNote />
+      </p>
+    </div>
+  )
+}
 <ReplyViaEmail title={post.data.title} />

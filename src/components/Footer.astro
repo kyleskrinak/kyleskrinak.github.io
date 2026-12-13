@@ -1,9 +1,9 @@
 ---
 import type { HTMLAttributes } from "astro/types";
 import Socials from "./Socials.astro";
-// SITE-OVERRIDE: h-card on the home page.
-import HCard from "./HCard.astro";
 import { useTranslations } from "@/i18n";
+// SITE-OVERRIDE: the author's name in the copyright line.
+import config from "@/config";
 
 type Props = {
   noMarginTop?: boolean;
@@ -31,12 +31,15 @@ const currentYear = new Date().getFullYear();
       </div>
       <Socials />
     </div>
-    <div class="my-2 flex flex-col items-center whitespace-nowrap sm:flex-row">
-      <span>{t.footer.copyright} &#169; {currentYear}</span>
-      <span class="hidden sm:inline">&nbsp;|&nbsp;</span>
+    {
+      /* SITE-OVERRIDE: the author's name after the year, and two stacked lines at every width, so the longer copyright line leaves the social icons on one row. */
+    }
+    <div
+      class="my-2 flex flex-col items-center whitespace-nowrap sm:items-start"
+    >
+      <span>{t.footer.copyright} &#169; {currentYear} {config.site.author}</span
+      >
       <span>{t.footer.allRightsReserved}</span>
     </div>
   </div>
-  {/* SITE-OVERRIDE: h-card on the home page. */}
-  <HCard />
 </footer>

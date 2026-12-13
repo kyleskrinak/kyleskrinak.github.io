@@ -12,6 +12,8 @@ import LinkButton from "@/components/LinkButton.astro";
 import { getSortedPosts } from "@/utils/getSortedPosts";
 import { useTranslations } from "@/i18n";
 import config from "@/config";
+// SITE-OVERRIDE: the author h-card, which holds the home page's heading.
+import HCard from "@/components/HCard.astro";
 
 const { socials, posts: postsConfig } = config;
 
@@ -23,9 +25,11 @@ const sortedPosts = getSortedPosts(posts);
 const featuredPosts = sortedPosts.filter(({ data }) => data.featured);
 const recentPosts = sortedPosts.filter(({ data }) => !data.featured);
 const homePath = getRelativeLocaleUrl(locale, "");
+// SITE-OVERRIDE: the page title names the author; upstream's is the site title alone.
+const pageTitle = `${config.site.author} | ${config.site.title}`;
 ---
 
-<Layout>
+<Layout title={pageTitle}>
   <Header />
   <main
     id="main-content"
@@ -34,31 +38,30 @@ const homePath = getRelativeLocaleUrl(locale, "");
     class="app-layout my-1"
   >
     <section id="hero" class="border-border border-b pt-8 pb-6">
-      <a
-        target="_blank"
-        href={`${import.meta.env.BASE_URL.replace(/\/?$/, "/")}rss.xml`}
-        class="inline-block"
-        aria-label="RSS Feed"
-        title="RSS Feed"
-      >
-        <IconRss
-          width={20}
-          height={20}
-          class="stroke-accent scale-125 stroke-3 rtl:-rotate-90"
-        />
-        <span class="sr-only">RSS Feed</span>
-      </a>
-
       {
-        /* SITE-OVERRIDE: the site's hero text, in place of upstream's demo heading and intro. */
+        /* SITE-OVERRIDE: the author h-card and the site's hero text, in place of upstream's demo heading and intro. Upstream's RSS link sits beside the name. */
       }
+      <HCard>
+        <a
+          target="_blank"
+          href={`${import.meta.env.BASE_URL.replace(/\/?$/, "/")}rss.xml`}
+          class="inline-block"
+          aria-label="RSS Feed"
+          title="RSS Feed"
+        >
+          <IconRss
+            width={20}
+            height={20}
+            class="stroke-accent scale-125 stroke-3 rtl:-rotate-90"
+          />
+          <span class="sr-only">RSS Feed</span>
+        </a>
+      </HCard>
       <p>
         Hello and welcome to my personal blog. It’s about whatever I feel like
-        opining about. It’s usually about all things web technology or low-carb
-        nutrition. Since it’s my blog, I’m at liberty to step outside those
-        boundaries. I am also an auto-didact, and I use this blog to share what
-        I’ve learned. I hope that what I learn may help others, or others may
-        want to share their point of view. If you’re curious about my
+        opining about. I am also an auto-didact, and I use this blog to share
+        what I’ve learned. I hope that what I learn may help others, or others
+        may want to share their point of view. If you’re curious about my
         professional background, my resume is available <a
           href="mailto:kyle.skrinak@gmail.com"
           class="hover:text-accent underline decoration-dashed underline-offset-4"

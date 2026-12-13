@@ -18,9 +18,9 @@ const resolveUrl = (path: string) => {
 const withSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 
 /**
- * The footer h-card is what lets a microformats parser identify the author.
- * Visual baselines only catch pixel drift -- they would pass just as happily with
- * p-name dropped or u-url pointing at the wrong origin, which is exactly what breaks
+ * The home page's h-card is what lets a microformats parser identify the author.
+ * Visual baselines only catch pixel drift -- they would pass just as happily without
+ * p-name or with u-url pointing at the wrong origin, which is exactly what breaks
  * that identification. These assertions pin the microformat contract itself.
  */
 test.describe('Representative h-card', () => {
@@ -37,7 +37,7 @@ test.describe('Representative h-card', () => {
 
 		const photo = hCard.locator('img.u-photo');
 		await expect(photo).toHaveCount(1);
-		// Width/height are required for CLS; an h-card photo is no exception.
+		// Every image needs width/height for CLS; an h-card photo is no exception.
 		await expect(photo).toHaveAttribute('width', /\d+/);
 		await expect(photo).toHaveAttribute('height', /\d+/);
 	});
@@ -51,7 +51,7 @@ test.describe('Representative h-card', () => {
 		const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
 		expect(canonical).toBeTruthy();
 
-		// Resolve u-url against the document so a relative href is compared fairly.
+		// Resolve u-url against the document so a relative href gets a fair comparison.
 		const uUrl = await page.locator('.h-card .u-url').evaluate((el) => (el as HTMLAnchorElement).href);
 
 		expect(withSlash(uUrl)).toBe(withSlash(canonical as string));

@@ -7,9 +7,9 @@ export default defineAstroPaperConfig({
     url: "https://kyle.skrinak.com/",
     title,
     description:
-      "What I learn by doing: web platforms, security, AI-assisted development and stuff.",
+      "What I learn by doing: web platforms, security, AI-assisted development, and stuff.",
     author: "Kyle Skrinak",
-    profile: "https://github.com/kyleskrinak",
+    profile: "https://kyle.skrinak.com/",
     ogImage: "og.png",
     lang: "en",
     timezone: "UTC",
@@ -31,7 +31,6 @@ export default defineAstroPaperConfig({
   socials: [
     // linkTitle keeps the site's capitalization; the default reads "Github".
     { name: "github",   url: "https://github.com/kyleskrinak", linkTitle: `${title} on GitHub` },
-    { name: "x",        url: "https://x.com/screenack" },
     { name: "linkedin", url: "https://www.linkedin.com/in/kyleskrinak/", linkTitle: `${title} on LinkedIn` },
     { name: "facebook", url: "https://www.facebook.com/kyle.skrinak" },
     { name: "substack", url: "https://screenack.substack.com/" },

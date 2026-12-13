@@ -66,7 +66,7 @@ _Revised 2026-07-23: updated Adapt Your Life link to adaptyourlifeacademy.com._
 
 ### Social Networks
 
-- I roughly maintain an <a href="https://twitter.com/i/lists/965948026517901312">“X (formerly Twitter) list”</a> that you can find here. My X handle is available in the footer. Note: I spend very little time there these days. In fact, it's in my best interest to get off social media.
+- I roughly maintain an <a href="https://twitter.com/i/lists/965948026517901312">“X (formerly Twitter) list”</a> that you can find here. Note: I spend very little time there these days. In fact, it's in my best interest to get off social media.
 
 ### Books and Authors
 
