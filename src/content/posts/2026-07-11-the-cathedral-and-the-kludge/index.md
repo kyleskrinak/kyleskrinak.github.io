@@ -1,6 +1,7 @@
 ---
 title: "The Cathedral and the Kludge"
 pubDatetime: 2026-07-11T00:00:00.000Z
+featured: true
 description: "Two websites, two deaths, and what thirty years in electronic media finally made clear: nothing on the web is permanent — some things are merely kept."
 image: ./2026-07-11-homer-breezing-up.webp
 alt: Winslow Homer painting of a small sailboat heeling under full sail, a man and three boys aboard on open water

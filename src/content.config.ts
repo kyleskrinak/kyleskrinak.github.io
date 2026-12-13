@@ -69,8 +69,9 @@ const posts = defineCollection({
           .string()
           .optional()
           .transform(tz => tz || undefined),
-        // SITE-OVERRIDE: site-only post fields: hero image, caption and crop
-        // position, categories, and migration source.
+        // SITE-OVERRIDE: site-only post fields: hero image, caption, and crop
+        // position, categories, migration source, and hideBio, which drops the
+        // author bio from the end of a post.
         image: image().optional(),
         alt: z.string().trim().min(1).optional(),
         caption: z.string().trim().min(1).optional(),
@@ -100,6 +101,7 @@ const posts = defineCollection({
           .optional(),
         categories: z.array(z.string()).optional(),
         source: z.enum(["jekyll", "astro"]).optional(),
+        hideBio: z.boolean().optional(),
       })
       // SITE-OVERRIDE: hero-image format rules and required alt text.
       .superRefine((data, ctx) => {
@@ -113,7 +115,7 @@ const posts = defineCollection({
         if (data.image && !data.alt) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: "Alt text is required when an on-page image is provided",
+            message: "An on-page image needs alt text",
             path: ["alt"],
           });
         }
@@ -149,8 +151,9 @@ const pages = defineCollection({
         name: z.string().trim().min(1).optional(),
         // Source of truth for the resume's lead heading and employer line, which
         // remarkResumeSections injects into the body at <!-- current-role -->;
-        // the page meta description; and the About page's current-position
-        // sentence and its employer link. The schema requires `location`,
+        // the page meta description; the About page's current-position sentence
+        // and its employer link; and the title in the author note on the home
+        // page and under each post. The schema requires `location`,
         // because resume-sections.mjs recognizes the employer line only by its
         // convention ("**Employer** — Location | Dates"). It requires
         // `employer_url` too: the About page links the employer name, and an

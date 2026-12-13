@@ -1,6 +1,7 @@
 ---
 title: What Forty Years of Displacement Looked Like Before It Was for Everyone
 pubDatetime: 2026-04-29T00:00:00.000Z
+featured: true
 description: From PostScript in 1985 to AI in 2026, a career spent learning
   sideways through successive waves of technological displacement — and what
   that pattern looks like now that the wave is everywhere at once.

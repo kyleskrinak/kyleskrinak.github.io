@@ -17,7 +17,7 @@ import AdjacentPostNav from "./_components/AdjacentPostNav.astro";
 import PostToc from "./_components/PostToc.astro";
 import PostEnd from "@/custom/PostEnd.astro";
 import config from "@/config";
-// SITE-OVERRIDE: hero image, h-entry identity, and reading time.
+// SITE-OVERRIDE: hero image, byline, h-entry identity, and reading time.
 import PostHero from "@/components/PostHero.astro";
 import PostIdentity from "@/components/PostIdentity.astro";
 import ReadingTime from "@/components/ReadingTime.astro";
@@ -164,8 +164,10 @@ const mfContent = "e-content";
       <EditPost {hideEditPost} {post} class="max-sm:hidden" />
     </div>
 
-    {/* SITE-OVERRIDE: h-entry identity (u-url, author h-card). */}
-    <PostIdentity {title} />
+    {
+      /* SITE-OVERRIDE: byline, then the hidden h-entry identity (u-url, author h-card). */
+    }
+    <PostIdentity {title} author={post.data.author} />
 
     {/* SITE-OVERRIDE: hero image. */}
     {image && <PostHero {image} {alt} {caption} {imagePosition} />}
