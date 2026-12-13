@@ -1,29 +1,44 @@
 ---
 /**
  * CurrentRole Component
- * The About page's current position: "<title> for <employer link>".
+ * Kyle's current position: "<title> for <employer link>", or the title alone.
  *
- * The current position — title, employer, and the employer's URL — is stated
- * once, in the resume's current_role, and read here. Hand-typing it on the
- * About page is what let the two drift apart (docs/features/resume-source.md).
+ * The resume's current_role states the position once (title, employer, and the
+ * employer's URL), and this component reads it. A hand-typed copy on the About
+ * page is what let the two drift apart (docs/features/resume-source.md).
  *
  * Usage in MDX:
- * Currently, I am the <CurrentRole />.
+ * I'm Kyle Skrinak, the <CurrentRole />.
+ *
+ * `titleOnly` drops the employer; AuthorNote.astro passes it. Only About names
+ * the employer; the home page and the post bio give the title alone (Kyle,
+ * 2026-12-13).
  */
 import { getEntry } from "astro:content";
+
+type Props = {
+  titleOnly?: boolean;
+};
+
+const { titleOnly = false } = Astro.props;
 
 const resume = await getEntry("pages", "resume");
 if (!resume)
   throw new Error(
-    "Resume page not found — the About page reads current_role from it"
+    "Resume page not found — About, the home page, and the post bio read current_role from it"
   );
 const currentRole = resume.data.current_role;
 if (!currentRole)
   throw new Error(
-    "Resume frontmatter is missing current_role — the About page needs it"
+    "Resume frontmatter is missing current_role — About, the home page, and the post bio need it"
   );
 ---
 
-{currentRole.title} for <a href={currentRole.employer_url}
-  >{currentRole.employer}</a
->
+{currentRole.title}{
+  !titleOnly && (
+    <>
+      {" "}
+      for <a href={currentRole.employer_url}>{currentRole.employer}</a>
+    </>
+  )
+}

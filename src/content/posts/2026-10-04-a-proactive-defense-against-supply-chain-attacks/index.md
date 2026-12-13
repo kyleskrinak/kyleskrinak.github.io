@@ -1,6 +1,7 @@
 ---
 title: A Proactive Defense Against Supply-Chain Attacks
 pubDatetime: 2026-10-04T00:00:00.000Z
+featured: true
 description: "A blow-by-blow timeline of adding Renovate to this blog as a supply-chain defense, and the gap that writing about it exposed."
 image: ./2026-10-04-tiepolo-trojan-horse.webp
 alt: Giovanni Domenico Tiepolo painting of a crowd of Trojans pushing and hauling a giant white wooden horse on a wheeled cart toward the walls of Troy

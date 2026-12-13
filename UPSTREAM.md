@@ -77,26 +77,27 @@ Git still records a reverted merge as merged, so if someone reverts an update's 
 | `tsconfig.json` | `"types": ["node"]` | `Buffer` in the OG routes and `node:` modules in site code; TypeScript 6 no longer loads `@types/*` on its own |
 | `package.json` | npm, the site's `name`, `version`, scripts, and dependencies; no `@astrojs/sitemap` | Rule 4; the sitemap row above |
 | `README.md`, `.gitignore`, `CHANGELOG.md`, `Dockerfile`, `.dockerignore`, and `.vscode/extensions.json` | The site's own files | Rules 4 and 5 |
-| `src/content.config.ts` | Site-only post fields (hero image, alt, caption, crop position, categories, and source), hero format rules and required alt text, and the resume's `pages` fields | Site-only features |
+| `src/content.config.ts` | Site-only post fields (hero image, alt, caption, crop position, categories, source, and the `hideBio` switch), hero format rules and required alt text, and the resume's `pages` fields | Site-only features |
 | `src/i18n/lang/en.ts` | "Revised on" | Rule 3 |
 | `src/utils/getSortedPosts.ts` | Sorts by `pubDatetime`, not `modDatetime ?? pubDatetime` | Kyle, 2026-11-03: a revision never moves a post |
 | `src/pages/rss.xml.ts` | Item date is `pubDatetime` | Kyle, 2026-11-03: a revision never re-dates a feed item |
+| `src/pages/rss.xml.ts` | The author on each item (`dc:creator`) | Kyle, 2026-12-13: the feed names its author; AstroPaper has no setting for it |
 | `src/components/Datetime.astro` | A revised post shows "<publish date> · Revised on: <revision date>", via `PublishedDate`; `flex-wrap`; `dt-published` or `dt-updated` | Kyle, 2026-11-03; microformats |
 | `src/utils/getPostPaths.ts` | Drops the repeated directory of a co-located `foo/index.md` | Keeps `/posts/foo/`, not `/posts/foo/foo/` |
 | `src/utils/slugify.ts` | "+" reads as "plus" (5ec6019) | Keeps the "Code+" tag at `/tags/code-plus/` |
 | `src/pages/robots.txt.ts` | `robots.txt` names `/sitemap.xml` | The sitemap row above |
-| `src/layouts/Layout.astro` | `<SiteHead />` (favicons, manifest, `rel="me"`, noindex, and `WebPage` JSON-LD on every page but a post), trailing-slash canonicals, `rel="sitemap"` to `/sitemap.xml`, and no `favicon.svg` link | Site-only features (`WebPage` JSON-LD: 5e70a37); rule 5 for the favicon. SiteHead needs `noindex`, `ogType`, and `image`, and upstream's Head slot receives only `title` and `description` |
+| `src/layouts/Layout.astro` | `<SiteHead />` (favicons, manifest, noindex, and `WebPage` JSON-LD on every page but a post), trailing-slash canonicals, `rel="sitemap"` to `/sitemap.xml`, and no `favicon.svg` link | Site-only features (`WebPage` JSON-LD: 5e70a37); rule 5 for the favicon. SiteHead needs `noindex`, `ogType`, and `image`, and upstream's Head slot receives only `title` and `description` |
 | `src/layouts/Layout.astro`, `src/layouts/PostLayout.astro` | One `og:type` per page, from Layout's `ogType` prop; PostLayout passes `"article"` in place of a second `og:type` tag in the head slot | Open Graph gives the first of two tags preference, so upstream's post pages read as `website`; develop emitted one tag (5e70a37) |
-| `src/custom/BodyEnd.astro`, `src/custom/PostEnd.astro` | The Cloudflare beacon in BodyEnd; reply by email in PostEnd | Rule 1: upstream's slots for a site's own scripts and post footer (upstream PR 728) |
+| `src/custom/BodyEnd.astro`, `src/custom/PostEnd.astro` | The Cloudflare beacon in BodyEnd; the author bio, which a post drops with `hideBio: true`, and reply by email in PostEnd | Rule 1: upstream's slots for a site's own scripts and post footer (upstream PR 728) |
 | `src/components/Header.astro` | About dropdown and Presentations link (`HeaderSiteNav`); the skip link moves with a transform, not `top` (cdaf43c) | Site-only pages; Lighthouse non-composited animation |
 | `src/components/Breadcrumb.astro` | Underlined links (4fc1c51) | Lighthouse accessibility: links must not rely on color alone |
-| `src/components/Footer.astro` | The h-card; the "Social Links:" label (70a5e40) | Microformats; the site's wording |
+| `src/components/Footer.astro` | The author's name in the copyright line, with "All rights reserved." on its own line at every width; the "Social Links:" label (70a5e40) | Kyle, 2026-12-13: the second line keeps the social icons on one row; the site's wording |
 | `src/components/Socials.astro` | `rel="me"` on every link | Profile verification |
 | `src/components/Tag.astro` | `p-category` | Microformats |
-| `src/pages/index.astro` | The site's hero text | Rule 5: upstream's is demo text |
+| `src/pages/index.astro` | The site's hero text; the author h-card (`HCard`) as the heading, with upstream's RSS link beside it; the author's name in the page title | Rule 5: upstream's is demo text; Kyle, 2026-12-13: the home page names its author |
 | `src/pages/404.astro` | noindex,follow (871ac25); canonical points home (163b3ee) | SEO |
 | `src/pages/posts/[...page].astro`, `src/pages/tags/index.astro`, `src/pages/tags/[tag]/[...page].astro`, `src/pages/search.astro` | noindex,follow (871ac25); the search hint names npm | SEO; rule 4 |
-| `src/pages/posts/[...slug]/index.astro` | Hero image, a hero ahead of the dynamic OG card, h-entry classes and identity, reading time, and the heading anchors' `aria-label` (455c6e4) | Site-only features; the anchor's only child is `aria-hidden` |
+| `src/pages/posts/[...slug]/index.astro` | Hero image, a hero ahead of the dynamic OG card, h-entry classes, the visible byline and the hidden h-entry identity (`PostIdentity`), reading time, and the heading anchors' `aria-label` (455c6e4) | Site-only features; the anchor's only child is `aria-hidden` |
 | `src/pages/posts/[...slug]/_components/ShareLinks.astro` | `<NativeShare />`, the native Web Share button (f452f5b, #64), ahead of the network links; the button percent-encodes the page URL (70a5e40) | Kyle, 2026-11-03; the URL's own query string and fragment stay inside the share parameter |
 | `src/pages/posts/[...slug]/_components/AdjacentPostNav.astro` | Prev/next titles in `text-accent`, not `text-accent/85` (4fc1c51) | Kyle, 2026-11-04: upstream's `/85` measures 4.12:1 dark and 4.15:1 light; WCAG AA needs 4.5:1 |
 | `src/pages/posts/[...slug]/_components/BackToTopButton.astro` | Without the Popover API, the floating button drops its TOC attributes and label and scrolls to the top | Upstream's CSS hides the TOC panel in those browsers, such as Safari before 17, which leaves the button inert |
