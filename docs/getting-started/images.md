@@ -97,8 +97,8 @@ The same rules apply to an `image` in `src/content/pages/`.
 
 #### What a shared link shows
 
-The build draws a 1200×630 social card for every post, and the post's `og:image`
-tag names one of these, in this order:
+The build draws a 1200×630 social card for every post without an `ogImage`. A
+post's `og:image` tag names one of these, in this order:
 
 1. The front matter `ogImage`, exactly as committed.
 2. For a post with an `image`, `/posts/<slug>/index.jpg`: the hero, cropped to
