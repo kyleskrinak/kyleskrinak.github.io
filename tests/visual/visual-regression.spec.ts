@@ -247,7 +247,7 @@ test.describe('Visual Regression - Image Rendering', () => {
     await heroImage.waitFor({ state: 'visible' });
     await page.waitForTimeout(2000);
 
-    // Verify image is actually loaded (not broken)
+    // Verify the image loaded (not broken)
     const imageSrc = await heroImage.getAttribute('src');
     expect(imageSrc).toBeTruthy();
     expect(imageSrc).not.toContain('undefined');
@@ -287,19 +287,23 @@ test.describe('Visual Regression - Card Layout', () => {
   });
 });
 
-// OG images are PNGs that satori renders at build time and only meta tags
-// reference, so no page screenshot shows them. Each test reads the page's
-// og:image tag, which also checks that the page still points at the satori
-// route, then compares the fetched PNG with a baseline. The tag holds the
-// production URL, so the test fetches only its path from the server under test.
-// Satori renders in Node with bundled fonts, so the image is the same under
-// every project; the desktop project alone keeps one baseline per image.
+// The build draws the OG images, and only meta tags reference them, so no page
+// screenshot shows them. Each test reads the page's og:image tag, which also
+// checks that the page still points at the right card route, then compares the
+// fetched image with a baseline. The tag holds the production URL, so the test
+// fetches only its path from the server under test. Satori and Sharp render in
+// Node with bundled fonts, so the image is the same under every project; the
+// desktop project alone keeps one baseline per image.
 // The limit is an absolute pixel count, not a ratio: 1% of a 1200x630 card is
 // about 7,500 pixels, more than a whole 28px byline, so a ratio would let a
 // changed or missing line of text pass.
 const OG_MAX_DIFF_PIXELS = 100;
 
-async function ogImageFromPage(page: Page, path: string): Promise<{ pathname: string; body: Buffer }> {
+async function ogImageFromPage(
+  page: Page,
+  path: string,
+  contentType = 'image/png'
+): Promise<{ pathname: string; body: Buffer }> {
   await page.goto(path);
   const content = await page.locator('meta[property="og:image"]').getAttribute('content');
   if (!content) {
@@ -308,7 +312,7 @@ async function ogImageFromPage(page: Page, path: string): Promise<{ pathname: st
   const { pathname } = new URL(content);
   const response = await page.request.get(pathname);
   expect(response.status(), `GET ${pathname}`).toBe(200);
-  expect(response.headers()['content-type']).toBe('image/png');
+  expect(response.headers()['content-type']).toBe(contentType);
   return { pathname, body: await response.body() };
 }
 
@@ -339,6 +343,14 @@ test.describe('Visual Regression - OG Images', () => {
     expect(pathname).toBe('/posts/2016-10-31-first-blog-post/index.png');
     expect(body).toMatchSnapshot('og-post-2016-10-31.png', { maxDiffPixels: OG_MAX_DIFF_PIXELS });
   });
+
+  // A post with a hero shares the hero above a strip that names the author. This
+  // post sets `imagePosition: top`, so the card covers the crop position too.
+  test('hero post OG image should match baseline', async ({ page }) => {
+    const { pathname, body } = await ogImageFromPage(page, '/posts/2026-02-02-fun-at-scale/', 'image/jpeg');
+    expect(pathname).toBe('/posts/2026-02-02-fun-at-scale/index.jpg');
+    expect(body).toMatchSnapshot('og-post-2026-02-02.jpg', { maxDiffPixels: OG_MAX_DIFF_PIXELS });
+  });
 });
 
 test.describe('Visual Regression - Responsive Design', () => {
@@ -356,7 +368,7 @@ test.describe('Visual Regression - Responsive Design', () => {
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(1000);
 
-      // Named `viewport-`, not `home-`: these labels are forced widths, not
+      // Named `viewport-`, not `home-`: these labels name widths the test forces, not
       // devices. The project axis already encodes device emulation, so
       // viewport-desktop-visual-mobile.png is a 1920px-wide page rendered under
       // iPhone 12 emulation -- a name like home-desktop-visual-mobile.png reads

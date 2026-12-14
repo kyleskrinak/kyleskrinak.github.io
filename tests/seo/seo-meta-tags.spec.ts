@@ -69,10 +69,9 @@ test.describe('SEO Meta Tags - Robots Directives', () => {
 			expect(robotsContent, 'Expected /posts/2/ to have noindex,follow').toBe('noindex,follow');
 		});
 
-	// NOTE: Category pages test removed because no categories currently exist.
-	// The template at src/pages/categories/[category].astro is configured with
-	// noindex={true} for when categories are used. Add test when categories are
-	// populated in blog posts.
+	// NOTE: No test covers category pages, because no post names a category. The
+	// template at src/pages/categories/[category].astro passes noindex={true}. Add
+	// a test when a post names one.
 	});
 
 	test.describe('Functional Pages (should have noindex)', () => {
@@ -149,6 +148,61 @@ test.describe('SEO Meta Tags - Robots Directives', () => {
 		}
 	});
 
+	// A post shares a generated card that names its author: the hero card when it
+	// has a hero, the title card otherwise. Other pages share the site card, which
+	// carries no size or alt tags.
+	test.describe('Social card', () => {
+		const postCards = [
+			{
+				path: '/posts/2026-02-02-fun-at-scale/',
+				card: '/posts/2026-02-02-fun-at-scale/index.jpg',
+				alt: /^By Kyle Skrinak\. \S/,
+			},
+			{
+				path: '/posts/2021-01-19-my-hero-karen/',
+				card: '/posts/2021-01-19-my-hero-karen/index.png',
+				alt: /\S, by Kyle Skrinak$/,
+			},
+		];
+
+		const metaContents = (page: import('@playwright/test').Page, property: string) =>
+			page.locator(`meta[property="${property}"]`).evaluateAll(
+				(tags) => tags.map((tag) => tag.getAttribute('content'))
+			);
+
+		for (const { path, card, alt } of postCards) {
+			test(`${path} shares ${card} with its size and alt text`, async ({ page }) => {
+				await page.goto(resolveUrl(path), { waitUntil: 'networkidle' });
+
+				const images = await metaContents(page, 'og:image');
+				expect(images, `og:image tags on ${path}`).toHaveLength(1);
+				expect(new URL(images[0]!).pathname).toBe(new URL(resolveUrl(card)).pathname);
+				await expect(page.locator('meta[property="twitter:image"], meta[name="twitter:image"]')).toHaveAttribute('content', images[0]!);
+
+				const ldJson = await page.locator('script[type="application/ld+json"]').textContent();
+				expect(JSON.parse(ldJson!).image, `JSON-LD image on ${path}`).toBe(images[0]);
+
+				expect(await metaContents(page, 'og:image:width')).toEqual(['1200']);
+				expect(await metaContents(page, 'og:image:height')).toEqual(['630']);
+
+				const alts = await metaContents(page, 'og:image:alt');
+				expect(alts, `og:image:alt tags on ${path}`).toHaveLength(1);
+				expect(alts[0]).toMatch(alt);
+			});
+		}
+
+		for (const path of ['/', '/about/']) {
+			test(`${path} shares the site card`, async ({ page }) => {
+				await page.goto(resolveUrl(path), { waitUntil: 'networkidle' });
+
+				const images = await metaContents(page, 'og:image');
+				expect(images, `og:image tags on ${path}`).toHaveLength(1);
+				expect(new URL(images[0]!).pathname).toBe(new URL(resolveUrl('/og.png')).pathname);
+				expect(await metaContents(page, 'og:image:alt')).toEqual([]);
+			});
+		}
+	});
+
 	test.describe('Canonical URLs', () => {
 		test('all pages have canonical URLs', async ({ page }) => {
 			const pages = [
@@ -191,7 +245,7 @@ test.describe('SEO Meta Tags - Robots Directives', () => {
 				).not.toBe('localhost');
 
 				// Verify canonical uses correct origin and path (production domain).
-				// IMPORTANT: Domain is intentionally hardcoded (not derived from config)
+				// IMPORTANT: This constant hardcodes the domain, not a config value,
 				// so a misconfigured build cannot make this test pass against itself.
 				// If the production domain changes, update this constant.
 				const expectedOrigin = 'https://kyle.skrinak.com';
