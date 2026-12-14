@@ -79,7 +79,7 @@ npm run test:visual:report
 
 ### Features
 - ✓ Hero image rendering
-- ✓ OG images: the site card that satori renders (`/og.png`) and two post cards (a wrapping title and a non-ASCII title), which the tests fetch through each page's `og:image` tag (desktop project only, since they don't vary by device)
+- ✓ OG images: the site card (`/og.png`), two post cards that satori renders (a wrapping title and a non-ASCII title), and one hero post's card (the hero above the author's name), which the tests fetch through each page's `og:image` tag (desktop project only, since they don't vary by device)
 - ✓ Image optimization validation
 - ✓ Responsive design at all breakpoints
 - ✓ Layout consistency
@@ -180,12 +180,12 @@ tests/visual/visual-regression.spec.ts-snapshots/  # The repo tracks these
   ├── about-desktop-visual-desktop.png       # {arg}-{project}.png (no OS suffix)
   ├── blog-archive-desktop-visual-desktop.png
   ├── home-page-desktop-visual-desktop.png
-  └── ... (45 baseline images: 21 screenshots × 2 projects, plus 3 desktop-only OG images)
+  └── ... (46 baseline images: 21 screenshots × 2 projects, plus 4 desktop-only OG images)
 ```
 
 **Baseline Workflow:**
 - **`pr-visual-check.yml`** gates PRs to `develop` by comparing against the repo's baselines
-- **Updating baselines for commit**: run `npm run test:visual:baseline:docker` (runs the official `mcr.microsoft.com/playwright:v<version>-noble` image, whose version matches the `@playwright/test` version that npm installed, matching CI's Ubuntu font rendering), then commit the new PNGs
+- **Updating baselines for commit**: run `npm run test:visual:baseline:docker` (runs the official `mcr.microsoft.com/playwright:v<version>-noble` image, whose version matches the `@playwright/test` version that npm installed, matching CI's Ubuntu font rendering), then commit the new images
 - **Quick local iteration** (not for commit): `ALLOW_NATIVE_BASELINE=1 npm run test:visual:baseline` regenerates from macOS rendering — fine for eyeballing a change locally, but don't commit the result or CI will fail on text-rendering differences. Without the env var the run refuses. The guard is not the npm script: `tests/global-snapshot-guard.ts` runs as `globalSetup` and reads `config.updateSnapshots`, the update mode that Playwright itself parsed, so `npm run test:visual -- --update-snapshots` and every spelling of `npx playwright test -u` alike meet a refusal on a non-Linux host. The guard refuses only the overwriting modes (`all`, `changed`) by mode; `missing` is the default for ordinary runs and refusing it would block local testing. It can still create a baseline for a new test or a test whose name changed, so `tests/global-snapshot-teardown.ts` deletes any snapshot the run created and fails the run -- it also deletes a `-snapshots` directory that the cleanup empties, and leaves alone any directory that still holds baselines the repo tracks. The one way to overwrite the repo's baselines from macOS is a deliberate `ALLOW_NATIVE_BASELINE=1`.
 
 **Test commands:**
@@ -308,14 +308,14 @@ tests/
 │       ├── about-desktop-visual-desktop.png       # {arg}-{project}.png (no OS suffix)
 │       ├── blog-archive-desktop-visual-desktop.png
 │       ├── home-page-desktop-visual-desktop.png
-│       └── ... (45 snapshots: 21 screenshots × 2 projects, plus 3 desktop-only OG images)
+│       └── ... (46 snapshots: 21 screenshots × 2 projects, plus 4 desktop-only OG images)
 playwright.config.ts (configuration)
 scripts/visual-test.sh (helper script)
 ```
 
 ## Tips for Success
 
-1. **The repo tracks the baselines** — update them with `npm run test:visual:baseline:docker` (matches CI's Ubuntu font rendering) and commit the PNGs; `pr-visual-check.yml` gates PRs to develop against them
+1. **The repo tracks the baselines** — update them with `npm run test:visual:baseline:docker` (matches CI's Ubuntu font rendering) and commit the images; `pr-visual-check.yml` gates PRs to develop against them
 2. **Review diffs carefully** before accepting failures as baselines
 3. **Run before pushing** to catch regressions early
 4. **Test before launch** (local → production)

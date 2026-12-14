@@ -21,7 +21,6 @@ import config from "@/config";
 import PostHero from "@/components/PostHero.astro";
 import PostIdentity from "@/components/PostIdentity.astro";
 import ReadingTime from "@/components/ReadingTime.astro";
-import { getHeroOgImageSrc } from "@/utils/heroOgImage";
 
 export async function getStaticPaths() {
   const posts = await getCollection("posts");
@@ -95,9 +94,8 @@ if (typeof initOgImage === "string") {
   ogImageUrl = initOgImage.src;
 }
 
-// SITE-OVERRIDE: a post with a hero shares the hero, ahead of the dynamic card.
-if (!ogImageUrl && image)
-  ogImageUrl = await getHeroOgImageSrc(image, imagePosition);
+// SITE-OVERRIDE: alt text for the dynamic card.
+let ogImageAlt: string | undefined;
 
 if (!ogImageUrl && config.features.dynamicOgImage) {
   const postUrl = getPostUrl(post.id, post.filePath, locale).replace(
@@ -105,6 +103,13 @@ if (!ogImageUrl && config.features.dynamicOgImage) {
     ""
   );
   ogImageUrl = `${postUrl}/index.png`;
+  // SITE-OVERRIDE: the card's alt text, and a hero post's own card (index.jpg.ts).
+  const author = post.data.author || config.site.author;
+  ogImageAlt = `${title}, by ${author}`;
+  if (image) {
+    ogImageUrl = `${postUrl}/index.jpg`;
+    ogImageAlt = `By ${author}. ${alt}`;
+  }
 }
 
 const ogImage = ogImageUrl
@@ -124,6 +129,7 @@ const mfContent = "e-content";
   canonicalURL={canonicalURL}
   pubDatetime={pubDatetime}
   modDatetime={modDatetime}
+  ogImageAlt={ogImageAlt}
 >
   <Header />
 
