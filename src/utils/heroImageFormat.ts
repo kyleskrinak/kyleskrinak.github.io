@@ -1,7 +1,7 @@
 /**
  * Format rules for the images that feed the hero / social-card pipeline.
  *
- * Lives outside src/content.config.ts so the decision can be unit-tested:
+ * Lives outside src/content.config.ts so unit tests can load it:
  * content.config.ts imports `astro:content` and is only loadable inside an
  * Astro build, which left this logic with no test coverage at all. The schema
  * keeps only the three-line mapping of these results onto Zod issues.
@@ -9,15 +9,16 @@
  * The two guarded fields have different constraints because they take different
  * routes to the reader:
  *
- *   image   — always re-encoded. HERO_IMAGE crops it with Sharp and emits WebP,
- *             so the source format only has to be something Sharp can decode
- *             and crop. Every raster qualifies; a vector does not, because
- *             `fit`/`position` have nothing to crop in an SVG. Hence a
+ *   image   — Sharp always re-encodes it. HERO_IMAGE crops it into the on-page
+ *             WebP, and the post route's index.jpg.ts crops it into the JPEG
+ *             social card, so the source format only has to be something Sharp
+ *             can decode and crop. Every raster qualifies; a vector does not,
+ *             because `fit`/`position` have nothing to crop in an SVG. Hence a
  *             rejection list, not an allowlist: nothing else needs excluding.
  *
- *   ogImage — served to scrapers verbatim. The post route assigns
+ *   ogImage — reaches scrapers verbatim. The post route assigns
  *             `initOgImage.src` straight to og:image with no transform, so
- *             whatever the author committed is what Facebook, Slack and
+ *             whatever the author committed is what Facebook, Slack, and
  *             LinkedIn have to decode. That warrants an allowlist of formats
  *             those scrapers actually render.
  */
@@ -29,10 +30,9 @@
 export const HERO_REJECTED_FORMATS = ["svg"] as const;
 
 /**
- * Formats a frontmatter `ogImage` may be, since it reaches scrapers untouched.
- * AVIF and SVG are absent deliberately: neither renders reliably across the
- * major link-preview scrapers. WebP is present because it does, and because the
- * fallback path already ships a WebP og:image derived from the hero.
+ * Formats a frontmatter `ogImage` may be, since it reaches scrapers as is.
+ * AVIF and SVG are absent because neither renders reliably across the major
+ * link-preview scrapers. WebP is present because it does.
  */
 export const OG_IMAGE_FORMATS = ["webp", "jpg", "jpeg", "png", "gif"] as const;
 
@@ -45,7 +45,7 @@ export const OG_IMAGE_FORMATS = ["webp", "jpg", "jpeg", "png", "gif"] as const;
  * extension is the one part that is present both there and on a resolved
  * ImageMetadata's `src`, so that is what this reads.
  *
- * Returns null when no extension can be found. That placeholder shape *is* an
+ * Returns null when it finds no extension. That placeholder shape *is* an
  * Astro internal — a version that changed it (to embedded JSON, say) would make
  * a plain "does it end in .svg" test answer "no" and silently turn the guard
  * into a no-op that still exits 0. Callers must treat null as a failure to
@@ -74,8 +74,8 @@ export type HeroFormatIssue = { field: string; message: string };
 const unreadable = (field: string): HeroFormatIssue => ({
   field,
   message:
-    `${field}: could not read a file extension from the image reference, so its ` +
-    "format could not be checked. This usually means Astro changed the image() " +
+    `${field}: could not read a file extension from the image reference, so it ` +
+    "cannot check the format. This usually means Astro changed the image() " +
     "placeholder shape — update assetExtension() in src/utils/heroImageFormat.ts.",
 });
 
@@ -83,8 +83,8 @@ const unreadable = (field: string): HeroFormatIssue => ({
  * Check the format of whichever guarded fields are present, and reject any
  * reference this cannot read an extension from rather than waving it through.
  *
- * Shared by the blog and pages collections. Fields the caller's schema does not
- * define are simply absent from `data` and are skipped.
+ * The blog and pages collections share it. Fields that the caller's schema does
+ * not define are absent from `data`, so the check skips them.
  */
 export function heroFormatIssues(
   data: Record<string, unknown>
@@ -100,14 +100,14 @@ export function heroFormatIssues(
         field: "image",
         message:
           // The remedy names the three formats worth reaching for, not every
-          // format that would pass. AVIF and TIFF heroes are also accepted —
-          // Sharp decodes them and the output is WebP either way — but neither
-          // is used in this repo and neither is a sensible thing to advise, so
+          // format that would pass. AVIF and TIFF heroes pass too — Sharp decodes
+          // them, and the output format does not depend on the source — but no
+          // post uses either and neither is a sensible thing to advise, so
           // widening the message to match the rule exactly would make it worse
           // advice, not better. The rule is the rejection list above; this
           // string is guidance for the one case that hits it.
-          `image must not be ${ext.toUpperCase()}: the hero is cropped by Sharp ` +
-          "to a fixed aspect ratio, and a vector gives fit/position nothing to " +
+          `image must not be ${ext.toUpperCase()}: Sharp crops the hero to a ` +
+          "fixed aspect ratio, and a vector gives fit/position nothing to " +
           "crop. Export a raster (webp, jpg, png) instead.",
       });
     }
@@ -122,7 +122,7 @@ export function heroFormatIssues(
         field: "ogImage",
         message:
           `ogImage must be one of ${OG_IMAGE_FORMATS.join(", ")}, not ${ext}. It ` +
-          "is served to link-preview scrapers exactly as committed, with no " +
+          "reaches link-preview scrapers exactly as committed, with no " +
           "conversion step to rescue a format they cannot decode.",
       });
     }

@@ -140,10 +140,10 @@ categories: ["astro", "blogging"]  # Optional: topic tags
 | Field | Example | Notes |
 |-------|---------|-------|
 | `modDatetime` | `2026-01-20T00:00:00.000Z` | Revision date. The post shows its publish date, then "Revised on:" and this date. Sort order and the RSS item date stay on `pubDatetime`. |
-| `image` | `./my-image.webp` | Featured image. Also the default Open Graph card. |
+| `image` | `./my-image.webp` | Featured image. The build also crops it into the post's social card, above a strip that names the author and the site. |
 | `alt` | `"A screenshot of code"` | Accessibility text. **Required** with `image`. |
 | `caption` | `"Screenshot of the homepage"` | Optional caption that appears below the featured image. Accepts inline HTML (e.g. `<em>Title</em>`) and renders as HTML everywhere it appears, including the archive page. Author-controlled only — do not put user-supplied content here. |
-| `ogImage` | `./social.webp` | Override: use different image for social sharing (defaults to `image`) |
+| `ogImage` | `./social.webp` | Override: replaces the generated social card. See [What a shared link shows](./images.md#what-a-shared-link-shows). |
 | `categories` | `["astro", "web"]` | Topic categories for filtering |
 | `tags` | `["astro", "tutorial"]` | Tags for filtering and discovery. A post without the field gets the `others` tag. |
 | `draft` | `true` | When `true`, every build and `npm run dev` hide the post. Default: `false`, which publishes the post. |

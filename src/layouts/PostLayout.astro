@@ -1,6 +1,8 @@
 ---
 import Layout from "./Layout.astro";
 import config from "@/config";
+// SITE-OVERRIDE: the size and alt text of a generated social card.
+import OgImageMeta from "@/components/OgImageMeta.astro";
 
 type Props = {
   title?: string;
@@ -9,12 +11,17 @@ type Props = {
   canonicalURL?: string;
   pubDatetime?: Date;
   modDatetime?: Date | null;
+  // SITE-OVERRIDE: alt text for a generated social card.
+  ogImageAlt?: string;
 };
 
 const { site } = config;
 
 const { title, description, ogImage, canonicalURL, pubDatetime, modDatetime } =
   Astro.props;
+
+// SITE-OVERRIDE: alt text for a generated social card.
+const { ogImageAlt } = Astro.props;
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -45,6 +52,8 @@ const structuredDataJson = JSON.stringify(structuredData).replace(
 }
 <Layout {title} {description} {ogImage} {canonicalURL} ogType="article">
   <Fragment slot="head">
+    {/* SITE-OVERRIDE: the size and alt text of a generated social card. */}
+    {ogImageAlt && <OgImageMeta alt={ogImageAlt} />}
     {
       pubDatetime && (
         <meta

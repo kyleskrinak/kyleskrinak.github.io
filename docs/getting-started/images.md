@@ -1,6 +1,6 @@
 # Image Workflow Guide
 
-How images are organized, processed, and referenced in posts.
+How to organize a post's images, how the build processes them, and how a post references them.
 
 ## The model: per-post co-location
 
@@ -18,7 +18,7 @@ src/content/posts/2026-05-25-example-post/
 
 Frontmatter and body reference images by relative path (`./hero.webp`). Astro's content schema runs every image field through its `image()` helper, so paths resolve to typed `ImageMetadata`, Sharp processes them at build time, and the output lands in `dist/_astro/` with content hashes and responsive variants.
 
-There is no `src/assets/images/` and no `public/assets/`. Both are gone. New images go into the post directory that uses them. An image referenced by multiple posts is duplicated (it's cheap, and it keeps each post self-contained).
+There is no `src/assets/images/` and no `public/assets/`. Both are gone. New images go into the post directory that uses them. When several posts use the same image, give each one its own copy (it's cheap, and it keeps each post self-contained).
 
 ## The fast path: `npm run new-post`
 
@@ -35,9 +35,9 @@ npm run new-post -- 2026-05-25-my-new-post --images ~/Desktop/post-images
 What it does:
 
 - Creates `src/content/posts/<slug>/index.md` with title, today's UTC `pubDatetime`, empty `tags`, and `draft: true`. The stub has no `description`, which the schema requires, so add one before running `npm run dev` or a build.
-- With `--images <dir>`: copies each image into the post directory. JPG/PNG are converted to WebP (quality 85, resized to a maximum 1200 px width). WebP, SVG, GIF, and AVIF pass through unchanged. The first image becomes the frontmatter `image:`, the rest are appended as inline `![alt](./name)` references.
+- With `--images <dir>`: copies each image into the post directory. The script converts JPG/PNG to WebP (quality 85, maximum 1200 px width). WebP, SVG, GIF, and AVIF pass through unchanged. The first image becomes the frontmatter `image:`, and the script appends the rest as inline `![alt](./name)` references.
 
-Slug rules: lowercase letters, digits, and hyphens. `2026-05-25-` date prefix is conventional but not required by the script.
+Slug rules: lowercase letters, digits, and hyphens. The `2026-05-25-` date prefix is a convention that the script doesn't require.
 
 Source: `scripts/new-post.mjs`.
 
@@ -74,25 +74,42 @@ caption: Optional caption rendered below the image
 ---
 ```
 
-Schema fields (defined in `src/content.config.ts`):
+`src/content.config.ts` defines the schema fields:
 
 | Field | Purpose |
 |-------|---------|
-| `image` | On-page hero. Also the default Open Graph card. Any raster; SVG is rejected. |
-| `ogImage` | Social-only override when the hero is the wrong image for a link preview. Must be `webp`, `jpg`, `jpeg`, `png` or `gif`. |
-| `alt` | Required when `image` is set (accessibility). |
+| `image` | On-page hero. The build also crops it into the post's social card. Any raster; the schema rejects SVG. |
+| `ogImage` | Replaces the generated social card when that card is wrong for a link preview. Must be `webp`, `jpg`, `jpeg`, `png`, or `gif`. |
+| `alt` | Required with `image` (accessibility). The social card's alt text also uses it. |
 | `caption` | Optional caption below the hero image. Accepts inline HTML (e.g. `<em>`, `<a>`). Author-controlled only — do not put user-supplied content here. |
 | `imagePosition` | Optional crop hint (`top`, `center`, `entropy`, etc.). |
 
-The two image fields are checked against different rules because they reach the
-reader differently. `image` is always re-encoded — the build crops it with Sharp
-and emits WebP — so any raster works and only SVG is refused, having nothing a
-crop can act on. `ogImage` is served to link-preview scrapers exactly as
-committed, with no conversion step, so it is limited to the formats those
-scrapers reliably decode: `webp`, `jpg`/`jpeg`, `png`, `gif`. That list is the
-whole rule — anything not on it is refused, including AVIF, SVG, TIFF and BMP.
+The schema checks the two image fields against different rules because they
+reach the reader differently. The build always re-encodes `image` — Sharp crops
+it into a WebP hero and a JPEG social card — so any raster works, and the schema
+refuses only SVG, which has nothing a crop can act on. `ogImage` reaches
+link-preview scrapers exactly as committed, with no conversion step, so the
+schema accepts only the formats those scrapers reliably decode: `webp`,
+`jpg`/`jpeg`, `png`, and `gif`. That list is the whole rule — the schema refuses
+anything else, including AVIF, SVG, TIFF, and BMP.
 
 The same rules apply to an `image` in `src/content/pages/`.
+
+#### What a shared link shows
+
+The build draws a 1200×630 social card for every post without an `ogImage`. A
+post's `og:image` tag names one of these, in this order:
+
+1. The front matter `ogImage`, exactly as committed.
+2. For a post with an `image`, `/posts/<slug>/index.jpg`: the hero, cropped to
+   1200×534 by `imagePosition`, above a black strip that names the author and the
+   site. The hero on the page has no strip.
+3. For any other post, `/posts/<slug>/index.png`: the title, the author, and the
+   site.
+
+The strip covers no part of the art, but the card crops the hero a little tighter
+than the page does. When the crop loses the subject, set `imagePosition`, which
+moves both crops, or set `ogImage`.
 
 ### Markdown body
 
@@ -127,7 +144,7 @@ MDX has one gotcha: CSS `{ }` inside `<style>` blocks parses as JSX and breaks t
 
 ## Source files (`/design/`)
 
-`/design/` is for high-resolution originals and editable source files that are not deployed:
+`/design/` is for high-resolution originals and editable source files, which the build leaves out:
 
 ```
 /design/
@@ -137,7 +154,7 @@ MDX has one gotcha: CSS `{ }` inside `<style>` blocks parses as JSX and breaks t
 └── logos/          # Logo masters
 ```
 
-Use whatever naming you like, but `YYYY-MM-DD-descriptive-name.ext` is the established convention. Source formats: `.xcf` (GIMP), `.psd` (Photoshop), `.ai` (Illustrator), `.svg`, high-res `.png`/`.jpg`.
+Use whatever naming you like, but `YYYY-MM-DD-descriptive-name.ext` is the convention. Source formats: `.xcf` (GIMP), `.psd` (Photoshop), `.ai` (Illustrator), `.svg`, and high-res `.png`/`.jpg`.
 
 Keep originals; export web-ready copies into the post directory.
 
@@ -159,7 +176,7 @@ exiftool -all= image.webp
 
 ## Accessibility
 
-The schema enforces `alt` whenever an on-page `image` is set. The build fails without it.
+The schema enforces `alt` whenever a post sets an on-page `image`. The build fails without it.
 
 Good alt text describes what's in the image:
 
@@ -192,10 +209,10 @@ Don't commit:
 
 A pre-commit hook (Husky) and the `build:ci` script both run `scripts/check-image-conventions.mjs`:
 
-- New files under `public/assets/` → **blocked**.
-- Post markdown matching `src="/assets/…"` or `](../../assets/images/…` → **blocked**.
-- Post-co-located images > 500 KB → warned.
-- JPG/PNG inside a post directory (without `.original.{jpg,png}` suffix) → warned (suggest WebP).
+- New files under `public/assets/` → **blocks the commit**.
+- Post markdown matching `src="/assets/…"` or `](../../assets/images/…` → **blocks the commit**.
+- Post-co-located images > 500 KB → warns.
+- JPG/PNG inside a post directory (without `.original.{jpg,png}` suffix) → warns (suggests WebP).
 
 Run it manually any time:
 
@@ -203,7 +220,7 @@ Run it manually any time:
 npm run check:images
 ```
 
-If a commit is blocked, fix the file rather than bypassing — these all map to real failure modes (raw-served images skip Sharp, oversized images break LCP, JPG/PNG are usually fixable with `cwebp`). Emergency bypass: `git commit --no-verify`.
+If the hook blocks a commit, fix the file rather than bypassing — these all map to real failure modes (raw `<img>` files skip Sharp, oversized images break LCP, and `cwebp` usually fixes JPG/PNG). Emergency bypass: `git commit --no-verify`.
 
 ## Troubleshooting
 
@@ -213,8 +230,8 @@ If a commit is blocked, fix the file rather than bypassing — these all map to 
 - Filename has no spaces. `in memorandum.svg` won't import — rename to `in-memorandum.svg`.
 - Restart `npm run dev` if you added the file while the server was running.
 
-**Build fails with "alt is required".**
-The schema requires `alt` whenever `image` is set. Add a descriptive `alt:` field.
+**Build fails with "An on-page image needs alt text".**
+The schema requires `alt` whenever a post sets `image`. Add a descriptive `alt:` field.
 
 **MDX build fails on `{` or `}`.**
 You have a `<style>` block, an inline JSX expression with literal braces, or a curly-brace character in body text. Strip the `<style>` block (move styles into a layout) or escape braces with `&lbrace;` / `&rbrace;`.
@@ -231,7 +248,7 @@ Copy it into both post directories. Sharing via a central directory was the old 
 # All hero images currently in use
 grep -rh "^image:" src/content/posts/*/index.md{,x} | sort -u
 
-# All inline images currently referenced
+# All inline images that posts reference
 grep -rh "!\[.*\](\./" src/content/posts/*/index.md{,x}
 
 # Find oversized images
