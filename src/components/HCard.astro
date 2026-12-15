@@ -1,15 +1,20 @@
 ---
 /**
- * Site-only h-card: the home page's heading and author note. index.astro
- * renders it in place of upstream's demo heading and passes upstream's RSS link
- * as the slot. See UPSTREAM.md.
+ * Site-only h-card: the home page's heading and introduction. index.astro
+ * renders it in place of upstream's demo heading and intro, and passes
+ * upstream's RSS link as the slot. See UPSTREAM.md.
  *
  * The h-card is only *representative* on the page whose URL its u-url matches,
  * so no other page renders it.
  */
+import { getRelativeLocaleUrl } from "astro:i18n";
 import config from "@/config";
 import { getAssetPath } from "@/utils/withBase";
-import AuthorNote from "./AuthorNote.astro";
+
+const aboutHref = getRelativeLocaleUrl(
+  Astro.currentLocale ?? config.site.lang,
+  "about"
+);
 ---
 
 <div class="h-card">
@@ -34,5 +39,20 @@ import AuthorNote from "./AuthorNote.astro";
     </h1>
     <slot />
   </div>
-  <p class="p-note mb-4"><AuthorNote /></p>
+  <p class="p-note">
+    I’ve built, run, and managed websites since 1998. I have a love for learning
+    and challenging what I know, and I use this blog to build, experiment, or
+    just plain play, and to share what I’ve learned about web technology, AI,
+    and whatever else I feel like opining about. Your take may not be mine, and
+    I relish hearing from others who disagree. I also enjoy writing about
+    low-carb living, the arts, and faith. My <a
+      href={aboutHref}
+      class="hover:text-accent underline decoration-dashed underline-offset-4"
+      >About page</a
+    > covers the professional side, and my resume is available <a
+      href="mailto:kyle.skrinak@gmail.com"
+      class="hover:text-accent underline decoration-dashed underline-offset-4"
+      >on request</a
+    >.
+  </p>
 </div>

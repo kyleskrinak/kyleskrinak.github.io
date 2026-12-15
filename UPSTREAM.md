@@ -94,7 +94,7 @@ Git still records a reverted merge as merged, so if someone reverts an update's 
 | `src/components/Footer.astro` | The author's name in the copyright line, with "All rights reserved." on its own line at every width; the "Social Links:" label (70a5e40) | Kyle, 2026-12-13: the second line keeps the social icons on one row; the site's wording |
 | `src/components/Socials.astro` | `rel="me"` on every link | Profile verification |
 | `src/components/Tag.astro` | `p-category` | Microformats |
-| `src/pages/index.astro` | The site's hero text; the author h-card (`HCard`) as the heading, with upstream's RSS link beside it; the author's name in the page title | Rule 5: upstream's is demo text; Kyle, 2026-12-13: the home page names its author |
+| `src/pages/index.astro` | The author h-card (`HCard`), which holds the heading and the site's hero text, with upstream's RSS link beside the name; the author's name in the page title | Rule 5: upstream's is demo text; Kyle, 2026-12-13: the home page names its author |
 | `src/pages/404.astro` | noindex,follow (871ac25); canonical points home (163b3ee) | SEO |
 | `src/pages/posts/[...page].astro`, `src/pages/tags/index.astro`, `src/pages/tags/[tag]/[...page].astro`, `src/pages/search.astro` | noindex,follow (871ac25); the search hint names npm | SEO; rule 4 |
 | `src/pages/posts/[...slug]/index.astro` | Hero image, a hero post's own OG card (`index.jpg.ts`) in place of `index.png`, the card's alt text, h-entry classes, the visible byline and the hidden h-entry identity (`PostIdentity`), reading time, and the heading anchors' `aria-label` (455c6e4) | Site-only features; the anchor's only child is `aria-hidden` |

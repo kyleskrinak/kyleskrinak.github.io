@@ -151,9 +151,8 @@ const pages = defineCollection({
         name: z.string().trim().min(1).optional(),
         // Source of truth for the resume's lead heading and employer line, which
         // remarkResumeSections injects into the body at <!-- current-role -->;
-        // the page meta description; the About page's current-position sentence
-        // and its employer link; and the title in the author note on the home
-        // page and under each post. The schema requires `location`,
+        // the page meta description; and the About page's current-position
+        // sentence and its employer link. The schema requires `location`,
         // because resume-sections.mjs recognizes the employer line only by its
         // convention ("**Employer** — Location | Dates"). It requires
         // `employer_url` too: the About page links the employer name, and an
