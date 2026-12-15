@@ -148,11 +148,12 @@ const OUT_OF_RANGE_EXCEPTIONS = {
 	},
 	'@tailwindcss/typography > postcss-selector-parser': {
 		range: '6.0.10',
-		version: '6.1.5',
+		version: '6.1.6',
 		reason:
 			'@tailwindcss/typography 0.5.20 pins 6.0.10 exactly; 6.1.5 is the oldest release that fixes ' +
-			'GHSA-rj75-hqrm-r3gf (quadratic flat-selector parsing). It stays on the 6.x line the plugin ' +
-			'targets. Drop this when @tailwindcss/typography unpins.',
+			'GHSA-rj75-hqrm-r3gf (quadratic flat-selector parsing), and 6.1.6 fixes four more slow-parsing ' +
+			'cases. 6.1.6 stays on the 6.x line the plugin targets. Drop this when @tailwindcss/typography ' +
+			'unpins.',
 	},
 };
 
