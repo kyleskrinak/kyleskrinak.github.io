@@ -97,7 +97,7 @@ Education has no admin line: each degree renders as a single heading (see `educa
 
 `title` is a separate field: it feeds the `/resume/` page's `<title>` and its social-card titles ("Kyle Skrinak — Resume"), and no file. Both resume routes throw without `name`, and `resume-render.mjs` checks the rendered page for it.
 
-### `current_role` — injected, six consumers
+### `current_role` — injected, five consumers
 
 | Output | Where |
 |---|---|
@@ -106,12 +106,12 @@ Education has no admin line: each degree renders as a single heading (see `educa
 | The `/resume/print/` meta description | the same function in `src/pages/resume/print/index.astro` |
 | The About page's current-position sentence | `src/content/pages/about.mdx` uses `src/components/CurrentRole.astro`, which reads the resume entry via `getEntry("pages", "resume")` |
 | The employer link in that sentence (`<a href>`) | the same `CurrentRole.astro` reads `current_role.employer_url` |
-| The author note on the home page, title only | `src/components/HCard.astro` uses `src/components/AuthorNote.astro`, which uses `CurrentRole.astro` with `titleOnly` |
-| The author bio under each post, title only | `src/custom/PostEnd.astro` uses the same `AuthorNote.astro`; a post with `hideBio: true` skips it |
 
-Changing the job title in frontmatter changes all six. Before this wiring, the About page carried its own hand-typed copy, and the two drifted.
+Changing the job title in frontmatter changes every row that shows it. Before this wiring, the About page carried its own hand-typed copy, and the two drifted.
 
-Only About names the employer; the home page and the post bio give the title alone (Kyle, 2026-12-13).
+The About page's meta description holds the one hand-typed copy of the title, because frontmatter can't read another file. When `current_role.title` changes, change the `description` in `src/content/pages/about.mdx` too.
+
+Outside the resume, only About states the position. The home page and the post bio describe the career instead (Kyle, 2026-12-15).
 
 The schema requires `location`, `start_date`, and `employer_url`, for two different reasons. The employer-line convention is `**Employer** — Location | Dates`, and the recognizer rejects a line missing either tail field, so that line never joins its heading (see below). The schema requires `employer_url` because the About page links the employer name: an optional field there would render a silently unlinked name rather than fail the build.
 

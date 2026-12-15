@@ -12,7 +12,8 @@ import LinkButton from "@/components/LinkButton.astro";
 import { getSortedPosts } from "@/utils/getSortedPosts";
 import { useTranslations } from "@/i18n";
 import config from "@/config";
-// SITE-OVERRIDE: the author h-card, which holds the home page's heading.
+// SITE-OVERRIDE: the author h-card, which holds the home page's heading and
+// introduction.
 import HCard from "@/components/HCard.astro";
 
 const { socials, posts: postsConfig } = config;
@@ -39,7 +40,7 @@ const pageTitle = `${config.site.author} | ${config.site.title}`;
   >
     <section id="hero" class="border-border border-b pt-8 pb-6">
       {
-        /* SITE-OVERRIDE: the author h-card and the site's hero text, in place of upstream's demo heading and intro. Upstream's RSS link sits beside the name. */
+        /* SITE-OVERRIDE: the author h-card, which holds the site's hero text, in place of upstream's demo heading and intro. Upstream's RSS link sits beside the name. */
       }
       <HCard>
         <a
@@ -57,17 +58,6 @@ const pageTitle = `${config.site.author} | ${config.site.title}`;
           <span class="sr-only">RSS Feed</span>
         </a>
       </HCard>
-      <p>
-        Hello and welcome to my personal blog. It’s about whatever I feel like
-        opining about. I am also an auto-didact, and I use this blog to share
-        what I’ve learned. I hope that what I learn may help others, or others
-        may want to share their point of view. If you’re curious about my
-        professional background, my resume is available <a
-          href="mailto:kyle.skrinak@gmail.com"
-          class="hover:text-accent underline decoration-dashed underline-offset-4"
-          >on request</a
-        >.
-      </p>
       {
         socials.length > 0 && (
           <div class="mt-4 flex max-sm:flex-col sm:items-center">
