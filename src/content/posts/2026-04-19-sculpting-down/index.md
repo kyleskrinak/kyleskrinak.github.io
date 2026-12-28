@@ -1,7 +1,7 @@
 ---
 title: On Being Sculpted Down
 pubDatetime: 2026-04-19T00:00:00.000Z
-modDatetime: 2026-06-15T00:00:00.000Z
+modDatetime: 2026-12-28T00:00:00.000Z
 description: A reflection on medical age bias, patient agency, and refusing to
   be diminished by demographic expectations — prompted by a fall on a running
   trail and the fall-risk bracelet that followed.
@@ -17,7 +17,9 @@ tags:
 
 ## The Fall
 
-I fell yesterday. Six miles into a jog on the American Tobacco Trail, down hard, arm bruised. It hurt. My first thought was to stop. My second thought: stopping would make tomorrow worse, so I kept going.
+I fell yesterday. Within the first five minutes of a six-mile jog on the American Tobacco Trail, down hard, arm bruised. It hurt. My first thought was to stop. My second thought: stopping would make tomorrow worse, so I kept going and finished the full six miles.
+
+_Revised 2026-12-28: corrected when I fell. It happened in the first five minutes of the jog, not six miles in._
 
 The path was unpaved, riddled with loose rocks. My foot caught on something, and I was down before I knew I was falling.
 
