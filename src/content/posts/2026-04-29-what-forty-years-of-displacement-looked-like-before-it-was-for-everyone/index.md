@@ -1,6 +1,7 @@
 ---
 title: What Forty Years of Displacement Looked Like Before It Was for Everyone
 pubDatetime: 2026-04-29T00:00:00.000Z
+modDatetime: 2026-12-29T00:00:00.000Z
 featured: true
 description: From PostScript in 1985 to AI in 2026, a career spent learning
   sideways through successive waves of technological displacement — and what
@@ -52,11 +53,15 @@ It worked. Elle Decor overperformed on expectations, and Hachette Filipacchi pro
 
 Some people learned the new tools and kept working. Others didn't, and they faded.
 
-I hired a former typesetter named Laurie. She was brilliant. She knew what good typesetting looked like, and QuarkXPress was nowhere near as sophisticated as the Atex system she'd come from. She made it work anyway. She used her typesetting craft to push QuarkXPress closer to what it was replacing, and her work showed the difference.
+For Elle, another magazine in the portfolio, I hired a former typesetter named Laurie. She was brilliant. She knew what good typesetting looked like, and QuarkXPress was nowhere near as sophisticated as the Atex system she'd come from. She made it work anyway. She used her typesetting craft to push QuarkXPress closer to what it was replacing, and her work showed the difference.
+
+_Revised 2026-12-29: corrected where Laurie worked. I hired her for Elle, not Elle Decor._
 
 The agent who placed her revealed the darker side. The agent only knew the old paradigm, and she was distraught — emotional about a market she was clearly unprepared for. Two women, same trade, different outcomes.
 
-The mandate I'm living with isn't bounded the way the desktop publishing wave was. I've been thinking about that against a memory from those years. I was old enough at Elle Decor to understand I had a skill set, and the question was how preciously to treat it. Watching Laurie and watching her agent, the answer was clear enough. Not too preciously.
+The mandate I'm living with isn't bounded the way the desktop publishing wave was. I've been thinking about that against a memory from those years. I was old enough at Hachette Filipacchi to understand I had a skill set, and the question was how preciously to treat it. Watching Laurie and watching her agent, the answer was clear enough. Not too preciously.
+
+_Revised 2026-12-29: changed Elle Decor to Hachette Filipacchi, which published both magazines._
 
 That lesson is what's serving me now. Desktop publishing displaced typesetting, but it didn't displace clinical researchers or auto designers. AI isn't a trade-shaped wave. The boundary lines that used to define which trades were at risk and which weren't are softening. The path forward looks similar — find the work, learn by doing, don't get sentimental about what made you valuable yesterday. But the scope is wider now.
 
@@ -92,6 +97,8 @@ AI doesn't care what you think of AI. Your criticisms might be time-stamped and 
 
 I've used the methodology I refined over forty years to bring myself forward. Find the work that engages you. Use your own material. Learn by doing. Don't get sentimental about what made you valuable yesterday. The Jekyll modernization and Elena's site migration are the latest applications of an instinct I first acted on in 1985.
 
-The displacement I watched at Elle Decor and at the print shop is happening everywhere now, not as a trade-shaped wave but as something that crosses every trade. Laurie's adaptation and the agent's paralysis are the same two outcomes available to anyone with a skill set right now. The choice is the same. The scale isn't.
+The displacement I watched at Hachette Filipacchi and at the print shop is happening everywhere now, not as a trade-shaped wave but as something that crosses every trade. Laurie's adaptation and the agent's paralysis are the same two outcomes available to anyone with a skill set right now. The choice is the same. The scale isn't.
+
+_Revised 2026-12-29: changed Elle Decor to Hachette Filipacchi here too._
 
 As for me, I'll keep using what I've learned to adapt to another technology shift, knowing my cohort is far broader and more diverse than before. At sixty-three, I presume this is the last major adaptation I'll work through. I also know that's the kind of straight-line thinking I just spent this post pushing back on. So I'll hold the presumption loosely, but don't hold me to it.
