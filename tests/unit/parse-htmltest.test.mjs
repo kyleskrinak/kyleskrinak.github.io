@@ -192,7 +192,7 @@ describe("parseHtmltestFailures — status capture", () => {
   });
 
   it("lets a 404 or 410 replace any other status, in either order", () => {
-    // check-links.js fails a browser timeout only on htmltest 404/410 evidence,
+    // check-links.js fails an inconclusive link only on htmltest 404/410 evidence,
     // so an earlier 403 or 5xx for the same URL must not hide it.
     const url = "https://flaky.example.com/x";
     for (const [first, second, expected] of [
@@ -285,5 +285,29 @@ describe("getCanonicalUrl", () => {
 
   it("returns unparseable input unchanged", () => {
     assert.equal(getCanonicalUrl("not a url"), "not a url");
+  });
+});
+
+describe("parseHtmltestFailures — pages that hold a failed link", () => {
+  const line = (page, url, status = 404) => `  Non-OK status: ${status} --- ${page} --> ${url}`;
+
+  it("lists each page once, as a site path, in first-seen order", () => {
+    const url = "https://example.com/gone";
+    const { pagesByUrl } = parseHtmltestFailures(
+      outputOf(line("posts/x/index.html", url), line("index.html", url), line("posts/x/index.html", url), line("404.html", url))
+    );
+    assert.deepEqual(pagesByUrl.get(url), ["/posts/x/", "/", "/404.html"]);
+  });
+
+  it("collects the pages of a whole share group under its representative", () => {
+    const { failedUrls, pagesByUrl } = parseHtmltestFailures(
+      outputOf(
+        line("posts/a/index.html", "https://wa.me/?text=a", 403),
+        line("posts/b/index.html", "https://wa.me/?text=b", 404)
+      )
+    );
+    assert.equal(failedUrls.length, 1);
+    assert.deepEqual([...pagesByUrl.keys()], failedUrls);
+    assert.deepEqual(pagesByUrl.get(failedUrls[0]), ["/posts/a/", "/posts/b/"]);
   });
 });

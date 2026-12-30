@@ -92,7 +92,7 @@ Both run on pull requests into `develop`, on pushes to `develop`, and on `workfl
 | `actions/checkout` | `34e114876b0b11c390a56381ad16ebd13914f8d5` (v4.3.1) | every workflow with a checkout step |
 | `actions/setup-node` | `49933ea5288caeca8642d1e84afbd3f7d6820020` (v4.4.0) | `.github/actions/setup-node-build/action.yml` |
 | `actions/github-script` | `f28e40c7f34bde8b3046d885e986cb6290c5673b` (v7.1.0) | `linkwatch.yml` and `weightwatch.yml` |
-| `actions/upload-artifact` | `ea165f8d65b6e75b540449e92b4886f43607fa02` (v4.6.2) | `pr-visual-check.yml` |
+| `actions/upload-artifact` | `ea165f8d65b6e75b540449e92b4886f43607fa02` (v4.6.2) | `pr-visual-check.yml` and `linkwatch.yml` |
 | `aws-actions/configure-aws-credentials` | `7474bc4690e29a8392af63c5b98e7449536d5c3a` (v4.3.1) | `production-deploy.yml` |
 | `actions/upload-pages-artifact` | `fc324d3547104276b827a68afc52ff2a11cc49c9` (v5.0.0) | `pages-stub.yml` |
 | `actions/deploy-pages` | `368f82528645a54fb793d4d04e342629a3f51346` (v5.0.1) | `pages-stub.yml` |
