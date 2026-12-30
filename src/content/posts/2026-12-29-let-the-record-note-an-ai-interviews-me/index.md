@@ -1,6 +1,7 @@
 ---
 title: "Let the Record Note: An AI Interviews Me"
 pubDatetime: 2026-12-29T00:00:00.000Z
+featured: true
 tags:
   - career
   - ai
