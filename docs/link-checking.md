@@ -117,7 +117,7 @@ This automatically:
 1. Runs htmltest (Tier 1 - fast HTTP checks)
 2. Extracts failed URLs
 3. Verifies failures with real browser (Tier 2 - Playwright)
-4. Checks each DNS failure once more, at least a minute after the first one
+4. Checks each DNS failure once more, at least a minute after that link's first look
 5. Reports each link as works, couldn't tell, or dead, with the reason and a page that holds it
 6. Marks with `*` each working link that `IgnoreURLs` may take
 
@@ -244,7 +244,7 @@ This script:
 The rules below settle each link, in this order:
 
 1. **A 2xx in the browser means the link works**, whatever htmltest got.
-2. **The site's own domain gets no excuse.** Any other result there is dead. A new post's canonical URL gives a 404 until the deploy.
+2. **The site's own domain gets no excuse.** Any other result there is dead. The rule covers a link that redirects to the site as well. A new post's canonical URL gives a 404 until the deploy.
 3. **A sign-in domain is never dead.** LinkedIn gives crawlers the same errors for live and deleted profiles, 404s among them. The rule looks at the URL where the browser ended up, so it covers a redirect to a sign-in domain.
 4. **Proof of a dead link comes next**: the browser got a 404 or 410, a DNS failure happened twice, a TLS or certificate error stopped the page, or the URL is invalid.
 5. **An htmltest 404 or 410 counts** when the browser couldn't tell.

@@ -210,7 +210,6 @@ if (ignoreHTTPSErrors) {
 // Run browser verification
 const browser = await chromium.launch({ headless });
 let results = [];
-let firstDnsFailureAt = null;
 
 // 10 retries bound the extra time at about 5 minutes (see retry-budget.js);
 // past that, a URL that times out gets a single attempt. The second look at
@@ -263,7 +262,6 @@ try {
     results.push(result);
 
     if (result.errorKind === 'dns') {
-      firstDnsFailureAt ??= Date.now();
       console.log('  ⏳ DNS failure; a second look follows');
       continue;
     }
@@ -281,15 +279,14 @@ try {
     }
   }
 
-  if (firstDnsFailureAt !== null) {
-    const count = results.filter(r => r.errorKind === 'dns').length;
-    console.log(`\nSecond look at ${count} DNS failure(s), at least a minute after the first one...`);
+  const dnsFailureCount = results.filter(r => r.errorKind === 'dns').length;
+  if (dnsFailureCount > 0) {
+    console.log(`\nSecond look at ${dnsFailureCount} DNS failure(s), each at least a minute after its first look...`);
     const firstResults = results;
     results = await confirmDnsFailures({
       results,
       verify: url => verifyInBrowser(url, 0),
-      retryBudget,
-      firstDnsFailureAt
+      retryBudget
     });
     results.forEach((result, i) => {
       if (firstResults[i].errorKind !== 'dns') return;

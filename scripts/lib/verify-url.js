@@ -39,7 +39,7 @@ const NAVIGATION_TIMEOUT_MS = 30000;
 // answers, at the cost of another 30s only for URLs that time out.
 export const TIMEOUT_RETRIES = 1;
 
-// How long after the first DNS failure the second look waits. A resolver
+// How long after a URL's DNS failure its second look waits. A resolver
 // hiccup passes in that time; a dead domain doesn't come back.
 export const DNS_RECHECK_DELAY_MS = 60000;
 
@@ -52,8 +52,9 @@ const isRedirectStatus = status => status >= 300 && status <= 399;
  * @param {{ timeoutRetries?: number }} [options]
  * @returns {Promise<Object>} What happened: `status` (a number, 'NO_RESPONSE'
  *   when the browser got no response object, or undefined after a thrown
- *   error), `error` and `errorKind` after a thrown error, `finalUrl`, and
- *   `attempts`, which counts navigations
+ *   error), `error` and `errorKind` after a thrown error, `dnsFailedAt` (a time
+ *   in ms) after a DNS failure, `finalUrl`, and `attempts`, which counts
+ *   navigations
  */
 export async function verifyUrl(page, url, { timeoutRetries = TIMEOUT_RETRIES } = {}) {
   let result;
@@ -67,7 +68,8 @@ export async function verifyUrl(page, url, { timeoutRetries = TIMEOUT_RETRIES } 
 
 /**
  * Checks each DNS failure once more, because a resolver hiccup gives a live
- * site the same error as a dead domain. A second DNS failure sets
+ * site the same error as a dead domain. Each second look waits out the delay
+ * from that URL's own failure. A second DNS failure sets
  * `dnsConfirmed`; any other answer replaces the first result. Each second look
  * draws one retry from the budget. A failure that gets no second look keeps
  * its first result, with no `dnsConfirmed`.
@@ -76,7 +78,6 @@ export async function verifyUrl(page, url, { timeoutRetries = TIMEOUT_RETRIES } 
  * @param {Object[]} args.results - verifyUrl results
  * @param {(url: string) => Promise<Object>} args.verify - makes one attempt
  * @param {{ remaining: number, record: (n: number) => void }} args.retryBudget
- * @param {number} args.firstDnsFailureAt - time of the first DNS failure, in ms
  * @param {() => number} [args.now]
  * @param {(ms: number) => Promise<void>} [args.sleep]
  * @returns {Promise<Object[]>} the results, in the same order
@@ -85,23 +86,21 @@ export async function confirmDnsFailures({
   results,
   verify,
   retryBudget,
-  firstDnsFailureAt,
   now = Date.now,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 }) {
-  const hasDnsFailure = results.some(r => r.errorKind === 'dns');
-  if (!hasDnsFailure || retryBudget.remaining === 0) return results;
-
-  const wait = firstDnsFailureAt + DNS_RECHECK_DELAY_MS - now();
-  if (wait > 0) await sleep(wait);
-
   const checked = [];
   for (const result of results) {
     if (result.errorKind !== 'dns' || retryBudget.remaining === 0) {
       checked.push(result);
       continue;
     }
+    if (!Number.isFinite(result.dnsFailedAt)) {
+      throw new Error(`DNS failure without a dnsFailedAt time: ${result.url}`);
+    }
     retryBudget.record(1);
+    const wait = result.dnsFailedAt + DNS_RECHECK_DELAY_MS - now();
+    if (wait > 0) await sleep(wait);
     const second = await verify(result.url);
     checked.push({
       ...second,
@@ -193,12 +192,14 @@ async function attemptVerify(page, url) {
     // Playwright hasn't navigated yet (page.url() returns 'about:blank').
     const currentUrl = page.url();
     const finalUrl = (currentUrl && currentUrl !== 'about:blank') ? currentUrl : url;
+    const errorKind = errorKindOf(error);
     return {
       url,
       finalUrl,
       redirected: finalUrl !== url,
       error: error.message,
-      errorKind: errorKindOf(error),
+      errorKind,
+      ...(errorKind === 'dns' && { dnsFailedAt: Date.now() }),
       loadTimedOut: false,
       maintenanceSignals: []
     };

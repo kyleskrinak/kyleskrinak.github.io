@@ -181,6 +181,7 @@ describe("verifyUrl redirect and error reporting", () => {
       assert.equal(r.errorKind, kind, message);
       assert.equal(r.error, message);
       assert.equal(r.status, undefined, "no status to report");
+      assert.equal(Number.isFinite(r.dnsFailedAt), kind === "dns", message);
       assert.equal(r.attempts, 1, message);
     }
   });
@@ -314,12 +315,14 @@ describe("verifyUrl when the load event times out after the document arrived", (
 // A resolver hiccup gives a live site the same error as a dead domain, so a DNS
 // failure counts only when it happens twice.
 describe("confirmDnsFailures", () => {
-  const dns = url => ({ url, errorKind: "dns", error: "net::ERR_NAME_NOT_RESOLVED", attempts: 1 });
+  const dns = (url, dnsFailedAt = 0) =>
+    ({ url, errorKind: "dns", error: "net::ERR_NAME_NOT_RESOLVED", dnsFailedAt, attempts: 1 });
   const ok = url => ({ url, status: 200, attempts: 1 });
 
   const run = async (results, { answer = dns, remaining = 10, now = 0 } = {}) => {
     const looked = [];
     const sleeps = [];
+    let clock = now;
     const retryBudget = {
       remaining,
       record(n) { this.remaining -= n; },
@@ -328,9 +331,8 @@ describe("confirmDnsFailures", () => {
       results,
       verify: async url => { looked.push(url); return answer(url); },
       retryBudget,
-      firstDnsFailureAt: 0,
-      now: () => now,
-      sleep: async ms => { sleeps.push(ms); },
+      now: () => clock,
+      sleep: async ms => { sleeps.push(ms); clock += ms; },
     });
     return { checked, looked, sleeps, retryBudget };
   };
@@ -364,6 +366,17 @@ describe("confirmDnsFailures", () => {
       (await run([dns("https://a.example/")], { now: DNS_RECHECK_DELAY_MS + 1 })).sleeps, []);
   });
 
+  it("times each second look from that URL's own failure", async () => {
+    const results = [dns("https://a.example/", 0), dns("https://b.example/", 50000)];
+    const { sleeps, looked } = await run(results, { now: DNS_RECHECK_DELAY_MS });
+    assert.deepEqual(sleeps, [50000]);
+    assert.deepEqual(looked, results.map(r => r.url));
+  });
+
+  it("throws on a DNS failure with no time, rather than skip the wait", async () => {
+    await assert.rejects(run([dns("https://a.example/", null)]), /without a dnsFailedAt/);
+  });
+
   it("does not wait when no DNS failure needs a second look", async () => {
     const { sleeps, looked } = await run([ok("https://a.example/")]);
     assert.deepEqual([sleeps, looked], [[], []]);
@@ -377,6 +390,6 @@ describe("confirmDnsFailures", () => {
 
     const none = await run(results, { remaining: 0 });
     assert.deepEqual([none.sleeps, none.looked], [[], []]);
-    assert.equal(none.checked, results);
+    assert.deepEqual(none.checked, results);
   });
 });

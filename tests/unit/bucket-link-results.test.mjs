@@ -81,6 +81,16 @@ describe("classifyLinkResult", () => {
     assert.equal(outcomeOf(answered(503, `https://www.${SITE_HOST}.other.example/`)), "unknown");
   });
 
+  it("gives a redirect to the site's own domain no excuse", () => {
+    const landed = result => ({ ...result, finalUrl: `https://${SITE_HOST}/x/` });
+    for (const result of [answered(403), answered(503), timedOut(), refused()]) {
+      const { outcome, reason } = classify(landed(result));
+      assert.equal(outcome, "dead", reason);
+      assert.match(reason, /^on this site's own domain; /);
+    }
+    assert.equal(outcomeOf(landed(answered(200))), "works");
+  });
+
   it("never calls a sign-in domain dead, by redirect target too", () => {
     const direct = answered(404, "https://www.linkedin.com/in/someone");
     const redirected = { ...answered(404, "https://lnkd.in/x"), finalUrl: "https://www.linkedin.com/login" };

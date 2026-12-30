@@ -75,7 +75,8 @@ export function classifyLinkResult(result, { htmltestStatus, siteHost }) {
 
   if (is2xx(result.status)) return { outcome: 'works', reason: seen };
 
-  if (hostOf(result.url) === siteHost) {
+  // A redirect can land on the site too, so check both ends.
+  if (hostOf(result.url) === siteHost || hostOf(result.finalUrl) === siteHost) {
     return { outcome: 'dead', reason: `on this site's own domain; ${seen}` };
   }
 
