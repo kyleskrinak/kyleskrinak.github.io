@@ -80,12 +80,12 @@ PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npm run check:links
 
 **When to use bypass**:
 - Testing sites with known bot detection that also have cert warnings
-- Verifying if a failure is due to TLS vs actual broken link
+- Telling a TLS failure from a dead link
 - Local troubleshooting of bot-detected sites
 
 **Do NOT bypass for**:
 - Regular link checking (use default strict validation)
-- Sites that fail with actual cert errors (document as broken)
+- Sites that fail with actual cert errors (the check counts those links as dead)
 
 ## Overview
 
@@ -94,7 +94,15 @@ We use a two-tier approach to verify external links:
 1. **Tier 1: htmltest** - Fast, automated link checking via HTTP requests
 2. **Tier 2: Playwright** - Real browser verification for links that fail htmltest
 
-This approach minimizes false positives from bot detection while maintaining comprehensive link checking.
+The check gives each link that fails htmltest one of three outcomes:
+
+| Outcome | What it means | Check |
+|---------|---------------|-------|
+| ✅ **Works** | The page loaded in the browser. | Passes |
+| ❔ **Couldn't tell** | Something stopped the check, and nothing proves the link works or proves it dead. | Passes |
+| ❌ **Dead** | The evidence says a reader can't use the link. | Fails |
+
+[Step 3](#step-3-take-action-based-on-results) lists what puts a link in each one. Markup, accessibility, and internal-reference failures from htmltest fail the check on their own.
 
 ## Running Link Checks
 
@@ -109,8 +117,9 @@ This automatically:
 1. Runs htmltest (Tier 1 - fast HTTP checks)
 2. Extracts failed URLs
 3. Verifies failures with real browser (Tier 2 - Playwright)
-4. Reports which URLs work and which are actually broken
-5. Suggests ignore list updates
+4. Checks each DNS failure once more, at least a minute after the first one
+5. Reports each link as works, couldn't tell, or dead, with the reason and a page that holds it
+6. Marks with `*` each working link that `IgnoreURLs` may take
 
 **Use this for regular link checking.**
 
@@ -125,7 +134,12 @@ PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npm run check:links
 
 # Combine both
 PLAYWRIGHT_HEADED=false PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npm run check:links
+
+# Save the links that didn't work as JSON (full site check only)
+LINK_RESULTS_FILE=link-results.json npm run check:links
 ```
+
+`LINK_RESULTS_FILE` saves every link that came out dead or couldn't tell, each with its reason and pages. Linkwatch sets it each night, and the [quarterly list](#quarterly-list) reads the files. The check writes no file when htmltest reports errors that the script can't account for, because an empty list would record a good load for every link.
 
 ### Available Commands
 
@@ -160,11 +174,11 @@ This runs only Tier 1 (htmltest) against the built site. It checks:
 - Canonical URLs
 - Hash anchors
 
-**Important:** This may report false positives from bot detection. Use `check:links` instead for accurate results.
+**Important:** htmltest alone fails live links whose sites block bots. Use `check:links` instead.
 
 ### Configuration
 
-Link checking is configured in `.htmltest.yml`:
+`.htmltest.yml` configures link checking:
 
 ```yaml
 DirectoryPath: "dist"
@@ -172,7 +186,7 @@ CheckExternal: true
 CheckInternal: true
 IgnoreCanonicalBrokenLinks: false
 IgnoreAltMissing: false
-IgnoreAltEmpty: true   # intentional alt="" on decorative/placeholder images
+IgnoreAltEmpty: true   # alt="" on decorative/placeholder images
 IgnoreDirectoryMissingTrailingSlash: true
 IgnoreURLs:
   - "onedrive.live.com"  # Bot detection, works in real browsers
@@ -181,13 +195,13 @@ IgnoreURLs:
   # ... etc
 ```
 
-**Why `IgnoreAltEmpty`**: `alt=""` is the correct markup for a decorative or placeholder image, and this site has three — the lightbox `<img>` placeholder (the script sets `alt` when the dialog opens), the hidden microformats `u-photo` in `PostIdentity.astro`, and the home page's `h-card` photo. htmltest counts each one as `alt text empty`, which produced 99 errors on every run. Together with 49 `src attribute missing` errors from the lightbox placeholder, tier 1 could never exit 0: the early-return fast path below was dead code, and every run paid the full external sweep plus a Chromium launch. `IgnoreAltEmpty` permits an intentional empty alt while a genuinely *missing* alt attribute remains an error, so the flag suppresses no real defect class. `IgnoreAltMissing` stays `false` for that reason — it is the blunter flag and would hide actual omissions.
+**Why `IgnoreAltEmpty`**: `alt=""` is the correct markup for a decorative or placeholder image, and this site has three — the lightbox `<img>` placeholder (the script sets `alt` when the dialog opens), the hidden microformats `u-photo` in `PostIdentity.astro`, and the home page's `h-card` photo. htmltest counts each one as `alt text empty`, which produced 99 errors on every run. Together with 49 `src attribute missing` errors from the lightbox placeholder, tier 1 could never exit 0: the early-return fast path below was dead code, and every run paid the full external sweep plus a Chromium launch. `IgnoreAltEmpty` permits an empty alt while a genuinely *missing* alt attribute remains an error, so the flag suppresses no real defect class. `IgnoreAltMissing` stays `false` for that reason — it is the blunter flag and would hide actual omissions.
 
-**Note**: 403 responses and 999 responses (LinkedIn-style anti-bot) are automatically withheld from IgnoreURLs suggestions. 429 responses where the browser is also gated are similarly withheld. Connection/TLS errors are kept visible for investigation — they are not withheld and will fail the run if the browser confirms the URL is unreachable.
+**Note**: The report never marks a link with `*` when htmltest got a 403, a 999 (LinkedIn-style anti-bot), or no status at all. The first two are bot blocks, and a missing status means a TLS or connection error worth a look.
 
 ## Handling Link Check Failures
 
-When `npm run test:links` reports errors:
+When `npm run check:links` reports errors:
 
 ### Step 1: Identify Error Types
 
@@ -199,7 +213,7 @@ Common error types:
 
 ### Step 2: Browser Verification (Tier 2)
 
-For URLs that fail htmltest, verify them with a real browser:
+`check:links` runs this step on its own. To check a few URLs by hand in a real browser:
 
 ```bash
 node scripts/check-links.js \
@@ -227,30 +241,51 @@ This script:
 
 ### Step 3: Take Action Based on Results
 
-#### If Verification Yields a Non-Broken or Manual-Review Outcome ✅
+The rules below settle each link, in this order:
 
-The URL does not fail CI. The script distinguishes four outcomes — three where browser verification succeeds, plus one where verification is attempted but considered unreliable for auth-required domains, so the result is reported for manual review:
+1. **A 2xx in the browser means the link works**, whatever htmltest got.
+2. **The site's own domain gets no excuse.** Any other result there is dead. A new post's canonical URL gives a 404 until the deploy.
+3. **A sign-in domain is never dead.** LinkedIn gives crawlers the same errors for live and deleted profiles, 404s among them. The rule looks at the URL where the browser ended up, so it covers a redirect to a sign-in domain.
+4. **Proof of a dead link comes next**: the browser got a 404 or 410, a DNS failure happened twice, a TLS or certificate error stopped the page, or the URL is invalid.
+5. **An htmltest 404 or 410 counts** when the browser couldn't tell.
+6. **Everything else is couldn't tell.**
 
-- **Reachable** — browser returned HTTP 2xx (or a redirect to a 2xx). The URL is reachable in a real browser even though htmltest flagged it. No action needed — the two-tier check has confirmed it works.
-- **Withheld** — browser returned 403, 429 (rate-limited/bot-gated), or 999 (LinkedIn-style anti-bot). For 403/999 the resource exists but is gated against automated clients; for 429 the server is rate-limiting and existence of the resource is unconfirmed. The script does NOT suggest adding these to `IgnoreURLs` — leave them in content; the policy treats them as non-broken without permanently skipping them.
-- **Temporary** — browser returned any 5xx (500, 502, 503, 504, …). The host answered but could not serve the page. Link rot is a 4xx condition, so a 5xx means the server is unwell, not that the link is wrong; it never counts as broken. A 503 is additionally checked for maintenance-mode page content ("scheduled maintenance", "under maintenance", or "maintenance mode"), with a `Retry-After` header as corroborating evidence — but that only enriches the report label, it is not required to enter this bucket. A navigation timeout also lands here (Playwright's 30s `Timeout … exceeded`, `net::ERR_TIMED_OUT`, `net::ERR_CONNECTION_TIMED_OUT`): a host that never answers is unwell in the same way, and one gnu.org timeout filed issue #412 as broken. Three guards keep this from hiding link rot: a timed-out URL is retried once before it counts (at most 10 retries per run, so a batch of hanging hosts cannot push the job past its time limit; later timeouts get one attempt); if the server sent the document but the page's `load` event never fired (a hanging tracker script, say), that document's status decides the bucket, so a slow 404 page stays broken; and in automated mode a timeout stays broken when htmltest already got a 404 or 410 for the same URL. Only those two codes count: every other 4xx (401/403/429 gates, 405 method, 408 htmltest's own timeout, and so on) describes the request, not the link. Other thrown errors stay broken — DNS failure (`ERR_NAME_NOT_RESOLVED`) is how a dead domain shows up, and refused connections and TLS errors need a person to look. The script does NOT suggest adding these to `IgnoreURLs`.
+#### Works ✅
 
-  **Why the whole 5xx range:** this bucket originally admitted a 503 only when the page carried maintenance-mode text. Hosts that shed load from CI runner IPs — GitHub among them — return a bare 503 with no such text, so those URLs were classified as permanently broken and the nightly job filed issues demanding manual fixes for links that were never broken (issue #391). Broad 5xx acceptance is the correct trade: the cost is that a *permanently* 5xx (or permanently timing-out) URL will not fail CI on its own, which is why the report tells you to watch for the same URL recurring across runs.
-- **Unverifiable** — Browser verification returned a failure (`success: false`) *and* the effective URL (original URL or redirect destination) is on a domain that requires authentication (e.g. `linkedin.com`). Because unauthenticated responses on these domains are unreliable — valid profiles and deleted ones can produce the same error — the failure is treated as non-fatal. If the browser succeeds for a LinkedIn URL (2xx → **Reachable**; 403/429/999 → **Withheld**; any 5xx → **Temporary**), it lands in the appropriate bucket instead; this bucket only applies when `success: false`. Reported for manual review but does NOT fail CI.
+The page loaded. No action needed.
 
-Do NOT add domains to `AUTH_REQUIRED_DOMAINS` for permanent failures (404s, TLS certificate errors, DNS failures). Timeouts need no entry: they already count as temporary.
+#### Couldn't Tell ❔
 
-#### If Browser Verification Fails ❌
+The check passes, but nothing proves the link works. These results land here:
 
-The URL is legitimately broken. Options:
+- A 403, 429, or 999, which come from bot blockers and rate limits
+- Any other 4xx except 404 and 410, because those codes describe the request and not the link
+- Any 5xx. Hosts that shed load from CI runner IPs, GitHub among them, return a bare 503 for live pages, and the nightly job once filed issues about them (issue #391). The report adds "maintenance page" when a 503 page says so.
+- A timeout, after one retry. One gnu.org timeout once filed an issue about a live page (issue #412).
+- A dropped or refused connection, or no response
+- A sign-in domain, unless the page loads
+- A DNS failure that got no second look
+- Any error the script doesn't know
 
-1. **Update the link** if content moved (use Web Archive or search for new location)
-2. **Add explanatory note** if site is permanently offline:
+**Before a push**, open each couldn't-tell link that your change adds, by hand. Fix it if it doesn't load. A link that keeps failing at night reaches the [quarterly list](#quarterly-list).
+
+Three details decide borderline cases:
+
+- **Retries:** a run has 10 retries. Timeouts and second looks at DNS failures share them, so a batch of hanging hosts can't push the nightly job past its time limit. Once a run spends them, a timeout gets one attempt, and a DNS failure gets no second look.
+- **Slow pages:** when the server sent the document but the page never finished loading (a hanging tracker script, say), the document's status decides. A slow 404 page stays dead.
+- **New sign-in domains:** add a domain to `AUTH_REQUIRED_DOMAINS` in `scripts/lib/bucket-link-results.js` only when it answers signed-out visitors with errors for live pages. Don't add one to silence a 404, a TLS error, or a DNS failure. Timeouts and blocks need no entry, because they already pass.
+
+#### Dead ❌
+
+The check fails, and the link needs a fix. Options:
+
+1. **Update the link** if the content moved (use the Web Archive or search for the new location)
+2. **Add an explanatory note** if the site is permanently offline:
    ```markdown
-   _Note: The original site has been decommissioned and content was never archived._
+   _Note: The site's owner took it down, and no archive holds the content._
    ```
 3. **Remove the link** if it no longer adds value
-4. **Add to ignore list** if it's a known issue (e.g., `windowsupdate.microsoft.com` requires Windows Update client)
+4. **Add it to the ignore list** if a browser can't open it by design (e.g., `windowsupdate.microsoft.com` requires the Windows Update client)
 
 ## Example Workflow
 
@@ -266,18 +301,20 @@ npm run check:links
 # - Verifies failures with browser
 # - Reports results:
 #
-# ✅ URLs reachable in browser — no action needed:
+# ✅ Works — the page loaded in the browser, so these need no action:
 #   - https://example.com/page
+#     the browser got a 200; on /posts/some-post/
 #
-# ⚠️  URLs that could not be verified (require authentication — manual review):
-#   - https://www.linkedin.com/in/someprofile/
+# ❔ Couldn't tell — the check passes, but nothing proves these links work:
+#   - https://news.example.com/story
+#     the browser got a 403; on /posts/some-post/ and 2 more pages
 #
-# ❌ URLs that are actually broken (need manual fixes):
+# ❌ Dead — these need a fix:
 #   - https://other.example.com/page
-#     Reason: net::ERR_NAME_NOT_RESOLVED
+#     DNS failure twice (net::ERR_NAME_NOT_RESOLVED); on /posts/other-post/
 
-# 2. Fix broken links in content
-# 3. Manually verify any auth-required URLs listed above
+# 2. Fix the dead links in content
+# 3. Open by hand each couldn't-tell link that your change adds
 # 4. Re-run check
 npm run check:links
 ```
@@ -287,9 +324,9 @@ npm run check:links
 ```bash
 # 1. Build and test
 npm run build
-npm run test:links
+npm run htmltest
 
-# Output shows 5 errors
+# Output shows 2 errors
 
 # 2. Extract failed URLs from output and verify with browser
 node scripts/check-links.js \
@@ -297,61 +334,55 @@ node scripts/check-links.js \
   "https://other.example.com/page"
 
 # 3. Browser verification shows:
-#    ✅ example.com - works (two-tier confirmed reachable — no action needed)
-#    ❌ other.example.com - fails (update content)
+#    ✅ www.example.com - works (no action needed)
+#    ❌ other.example.com - dead (update content)
 
-# 4. Fix broken link in content
-# 5. Re-run test
-npm run test:links
+# 4. Fix the dead link in content
+# 5. Re-run the check
+npm run check:links
 ```
 
 ## Ignore List Guidelines
 
 Add URL patterns (domain or specific path) to `IgnoreURLs` as a **performance optimization** when:
-- ✅ URL **consistently and reproducibly fails htmltest** on every run (structural bot blocking, client app endpoints, persistent rate limiting)
-- ✅ Browser verification confirms the URL is reachable (HTTP 2xx)
+- ✅ URL **consistently and reproducibly fails htmltest** on every run (structural bot blocking, client app endpoints, or persistent rate limiting)
+- ✅ The check reports that the link works (HTTP 2xx in the browser)
 - ✅ Site is legitimate and trustworthy
 - ✅ Without the entry, every run triggers a tier-2 Playwright check for this domain — adding it skips that overhead
-- ⚠️  **Never add** 403 or 999 responses (withheld by policy), connection errors, or URLs that also fail in browser
-- ⚠️  **Never add** auth-required domains (e.g. `linkedin.com`) — use the unverifiable category instead
+- ⚠️  **Never add** a link when htmltest got a 403, a 999, or a connection error, or when the link also fails in the browser
+- ⚠️  **Never add** sign-in domains (e.g. `linkedin.com`); the check already passes them as couldn't tell
 
-Note: `IgnoreURLs` is optional for browser-reachable URLs. The two-tier check already exits 0 for these without an IgnoreURLs entry — adding one only saves the Playwright overhead for domains that fail htmltest every single run.
+Note: `IgnoreURLs` is optional for links that work in the browser. The two-tier check already exits 0 for these without an IgnoreURLs entry — adding one only saves the Playwright overhead for domains that fail htmltest every single run.
 
 **Coverage tradeoff:** an `IgnoreURLs` entry suppresses tier-1 htmltest checks for those URLs entirely, not just the tier-2 Playwright overhead. If the URL later 404s or otherwise breaks, neither tier will catch it. Keep the list minimal, prefer scoping to the most-specific URL pattern that resolves the noise, and revisit periodically to confirm entries are still needed.
 
 Do NOT add to ignore list when:
-- ❌ URL fails browser verification (genuinely broken - DNS failure, TLS error, connection refused, etc.)
-- ❌ URL times out in browser verification (temporary — re-checked next run)
-- ❌ Content has moved to new URL
+- ❌ The check reports the link as dead
+- ❌ The check couldn't tell (403, 429, 999, 5xx, timeout, or dropped connection); it already passes, and an entry would keep the link off the quarterly list
+- ❌ Content has moved to a new URL
 - ❌ Site is permanently offline
-- ❌ The failure is transient (intermittent) — tier-2 already handles one-off htmltest failures correctly
-- ⚠️  **Policy Exclusions**:
-  - 403 responses: withheld by policy (not added even if browser works)
-  - 429 responses: withheld (rate-limited/bot-gated; not added even if browser is also gated)
-  - 999 responses: withheld by policy (LinkedIn-style anti-bot; not added even if browser works)
-  - 5xx responses: temporary (not added; the whole 500–599 range qualifies. A 503 is also probed for maintenance-mode page content, with `Retry-After` as corroborating evidence, to label the report — not to qualify)
-  - Connection/TLS errors (no status code): not suggested (real issues to investigate)
-  - 404 in both htmltest and browser: genuinely broken (don't ignore)
+- ❌ The failure is transient (intermittent); tier 2 already handles one-off htmltest failures
 
 ## Bot-Blocking Patterns
 
 Sites may report different errors to bots vs real browsers:
 
-| Pattern | htmltest Reports | Browser Returns | Action |
-|---------|------------------|-----------------|--------|
-| **Aggressive bot detection** | 403 | 200 OK | Withheld by policy (403s never added) |
-| **LinkedIn-style anti-bot (headless-blocked)** | 999 | 999 (still blocked headless) | Withheld by policy (999s never added) |
-| **LinkedIn-style anti-bot (auth-required)** | 999 | ❌ Error/non-withheld | Unverifiable (auth-required; reported but not CI failure) |
-| **Softer bot detection** | 404 | 200 OK | No action needed (two-tier confirmed reachable) |
-| **Rate limiting — browser clear** | 429 | 200 OK | No action needed (two-tier confirmed reachable) |
-| **Rate limiting — both gated** | 429 | 429 gated | Withheld (rate-limited; not added to IgnoreURLs) |
-| **Genuinely broken** | 404 | 404 | Do NOT add (link needs fixing) |
-| **Proxy issues** | 503 | 200 OK | May add to ignore list |
-| **Maintenance page** | 503 | 503 maintenance | Temporary (not added; re-check after maintenance) |
-| **Load shedding against CI IPs** | 5xx | 5xx server error | Temporary (not added; re-checked next run) |
-| **Host not answering** | timeout | navigation timeout | Temporary (not added; re-checked next run) |
+| Pattern | htmltest Reports | Browser Returns | Outcome |
+|---------|------------------|-----------------|---------|
+| **Aggressive bot detection** | 403 | 200 OK | Works (never add a 403 to `IgnoreURLs`) |
+| **Bot detection that also stops the browser** | 403 | 403 or a dropped connection | Couldn't tell |
+| **LinkedIn-style anti-bot** | 999 | 999, 404, or a sign-in page error | Couldn't tell |
+| **Softer bot detection** | 404 | 200 OK | Works |
+| **Rate limiting, browser clear** | 429 | 200 OK | Works |
+| **Rate limiting, both gated** | 429 | 429 | Couldn't tell |
+| **Page gone** | 404 | 404 | Dead |
+| **Page gone, browser blocked** | 404 or 410 | 403, 5xx, or timeout | Dead |
+| **Proxy issues** | 503 | 200 OK | Works |
+| **Maintenance or load shedding** | 5xx | 5xx | Couldn't tell |
+| **Host not answering** | timeout | timeout | Couldn't tell |
+| **Domain gone** | no status | DNS failure, twice | Dead |
 
-**Key Rule**: Only add to ignore list if the URL **works in browser verification**. If browser also fails, the link is genuinely broken and should be fixed, not ignored.
+**Key Rule**: Only add to the ignore list a link that **works in browser verification**.
 
 | Domain | Reason |
 |--------|--------|
@@ -372,13 +403,14 @@ The repository runs automated link checks every night via GitHub Actions:
 1. Builds the site
 2. Installs htmltest and Playwright Chromium
 3. Runs `check:links` (two-tier verification)
-4. Creates/updates GitHub issue if the check fails
+4. Creates or updates a GitHub issue if the check fails
+5. Saves the links that didn't work as the `link-results` artifact, which GitHub keeps for 30 days
 
 **Issue Reporting:**
 - **Title:** "Link check failure report"
-- **Trigger:** Either genuinely broken links (failed both htmltest AND browser) or non-network failures — markup, accessibility and internal-reference diagnostics, which bypass tier 2 and fail on their own. The issue body distinguishes the two, because a markup-only run exits before Chromium starts and so has no browser results to show.
-- **Auto-filtered:** 403s that work in browser are NOT reported; auth-required domains (linkedin.com) are reported as unverifiable but do NOT fail CI
-- **Action:** Review issue, fix broken links; manually verify any unverifiable URLs listed
+- **Trigger:** Either dead links or non-network failures: markup, accessibility, and internal-reference diagnostics, which bypass tier 2 and fail on their own. The issue body distinguishes the two, because a markup-only run exits before Chromium starts and so has no browser results to show.
+- **No issue for:** links that work in the browser, and links the check couldn't tell about. When another failure opens an issue, its report lists both as context.
+- **Action:** Review the issue, and fix the dead links
 
 **View workflow runs:**
 ```bash
@@ -391,7 +423,16 @@ gh run list --workflow=linkwatch.yml --limit 5
 gh workflow run linkwatch.yml
 ```
 
-The automated workflow uses headless Chromium mode for CI compatibility while maintaining full bot-detection bypass capabilities.
+The workflow runs Chromium in headless mode, because CI has no display. Some bot blockers stop headless Chromium and let a headed browser through, so a link can work on a laptop and come out as couldn't tell at night.
+
+### Quarterly List
+
+In January, April, July, and October, `maintenance-reminder.yml` adds a list to the quarterly maintenance issue: each link that failed on every one of the last seven nights that linkwatch saved. `scripts/link-history.mjs` builds it from the saved artifacts.
+
+- **To clear a link**, open it. Tick its box if it works, or fix it if it doesn't. The next quarterly issue leaves out a ticked link, and the one after that, six months on, lists it again if it still fails.
+- **One good load** in the seven nights keeps a link off the list.
+- **With fewer than seven saved nights** in the last 14 days, the issue says the history is too short and lists nothing.
+- **If the step that collects the results fails**, the issue still opens, and it says the list is missing.
 
 ## Maintenance
 
@@ -403,13 +444,13 @@ The automated workflow uses headless Chromium mode for CI compatibility while ma
 
 ## Troubleshooting
 
-### htmltest shows false positives
+### htmltest fails a link that works
 
-Run browser verification. If URL works, add to ignore list.
+Run `check:links`, which passes a link that loads in the browser. Add the link to the ignore list only if it meets the [guidelines](#ignore-list-guidelines).
 
 ### Browser verification times out
 
-A timeout (after one automatic retry, while the run's budget of 10 retries lasts) counts as temporary and does not fail CI. If the same URL times out on several consecutive runs, check it by hand; to give slow hosts longer, increase the timeout in `scripts/lib/verify-url.js` (default: 30s).
+A timeout counts as couldn't tell and doesn't fail the check, unless htmltest got a 404 or 410 or the link is on the site's own domain. To give slow hosts longer, increase the timeout in `scripts/lib/verify-url.js` (default: 30 seconds).
 
 ### Too many link errors after migration
 
@@ -417,4 +458,4 @@ Batch verify all external links, update systematically.
 
 ### Link works sometimes, fails other times
 
-Intermittent failures suggest rate limiting. Add to ignore list if consistently works in browsers.
+Intermittent failures suggest rate limiting. The check passes them, and one good load in a week keeps the link off the quarterly list.

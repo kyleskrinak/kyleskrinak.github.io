@@ -1,16 +1,11 @@
 /**
  * Shared URL verification logic using Playwright
  *
- * Used by check-links.js for both automated (htmltest + browser) and manual (browser-only) modes
+ * Used by check-links.js for both automated (htmltest + browser) and manual (browser-only) modes.
+ * This module reports what happened. bucket-link-results.js decides what it means.
  */
 
-/**
- * Navigation failures that mean the host never answered in time. Like a 5xx,
- * a timeout says the server or the network path is unwell, not that the link
- * is wrong, so it counts as temporary. Other thrown errors stay broken: a DNS
- * failure (ERR_NAME_NOT_RESOLVED) is how a dead domain shows up, and refused
- * connections and TLS errors need a person to look.
- */
+/** Navigation failures that mean the host never answered in time. */
 const TIMEOUT_ERROR_PATTERNS = [
   /Timeout \d+ms exceeded/,   // Playwright's own navigation timeout
   /net::ERR_TIMED_OUT\b/,
@@ -24,11 +19,29 @@ export function isTimeoutError(error) {
   return TIMEOUT_ERROR_PATTERNS.some(pattern => pattern.test(message));
 }
 
+/**
+ * Names the kinds of thrown error that classification treats differently.
+ * @param {Error} error
+ * @returns {'timeout'|'dns'|'tls'|'invalid-url'|'other'}
+ */
+function errorKindOf(error) {
+  if (isTimeoutError(error)) return 'timeout';
+  const message = String(error?.message ?? '');
+  if (/net::ERR_NAME_NOT_RESOLVED\b/.test(message)) return 'dns';
+  if (/net::ERR_(?:CERT|SSL)_/.test(message)) return 'tls';
+  if (/net::ERR_INVALID_URL\b|Cannot navigate to invalid URL/.test(message)) return 'invalid-url';
+  return 'other';
+}
+
 const NAVIGATION_TIMEOUT_MS = 30000;
 
 // One retry separates a one-off stall (issue #412) from a host that never
 // answers, at the cost of another 30s only for URLs that time out.
 export const TIMEOUT_RETRIES = 1;
+
+// How long after the first DNS failure the second look waits. A resolver
+// hiccup passes in that time; a dead domain doesn't come back.
+export const DNS_RECHECK_DELAY_MS = 60000;
 
 const isRedirectStatus = status => status >= 300 && status <= 399;
 
@@ -37,23 +50,73 @@ const isRedirectStatus = status => status >= 300 && status <= 399;
  * @param {import('playwright').Page} page - Playwright page instance
  * @param {string} url - URL to verify
  * @param {{ timeoutRetries?: number }} [options]
- * @returns {Promise<Object>} Verification result; `attempts` counts navigations
+ * @returns {Promise<Object>} What happened: `status` (a number, 'NO_RESPONSE'
+ *   when the browser got no response object, or undefined after a thrown
+ *   error), `error` and `errorKind` after a thrown error, `finalUrl`, and
+ *   `attempts`, which counts navigations
  */
 export async function verifyUrl(page, url, { timeoutRetries = TIMEOUT_RETRIES } = {}) {
   let result;
   for (let attempt = 1; attempt <= timeoutRetries + 1; attempt++) {
     result = await attemptVerify(page, url);
     result.attempts = attempt;
-    if (!result.timedOut) break;
+    if (result.errorKind !== 'timeout') break;
   }
   return result;
+}
+
+/**
+ * Checks each DNS failure once more, because a resolver hiccup gives a live
+ * site the same error as a dead domain. A second DNS failure sets
+ * `dnsConfirmed`; any other answer replaces the first result. Each second look
+ * draws one retry from the budget. A failure that gets no second look keeps
+ * its first result, with no `dnsConfirmed`.
+ *
+ * @param {Object} args
+ * @param {Object[]} args.results - verifyUrl results
+ * @param {(url: string) => Promise<Object>} args.verify - makes one attempt
+ * @param {{ remaining: number, record: (n: number) => void }} args.retryBudget
+ * @param {number} args.firstDnsFailureAt - time of the first DNS failure, in ms
+ * @param {() => number} [args.now]
+ * @param {(ms: number) => Promise<void>} [args.sleep]
+ * @returns {Promise<Object[]>} the results, in the same order
+ */
+export async function confirmDnsFailures({
+  results,
+  verify,
+  retryBudget,
+  firstDnsFailureAt,
+  now = Date.now,
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+}) {
+  const hasDnsFailure = results.some(r => r.errorKind === 'dns');
+  if (!hasDnsFailure || retryBudget.remaining === 0) return results;
+
+  const wait = firstDnsFailureAt + DNS_RECHECK_DELAY_MS - now();
+  if (wait > 0) await sleep(wait);
+
+  const checked = [];
+  for (const result of results) {
+    if (result.errorKind !== 'dns' || retryBudget.remaining === 0) {
+      checked.push(result);
+      continue;
+    }
+    retryBudget.record(1);
+    const second = await verify(result.url);
+    checked.push({
+      ...second,
+      attempts: result.attempts + second.attempts,
+      ...(second.errorKind === 'dns' && { dnsConfirmed: true })
+    });
+  }
+  return checked;
 }
 
 async function attemptVerify(page, url) {
   // waitUntil 'load' also waits on every subresource, so one hanging tracker
   // script makes goto() throw a timeout after the server has already sent the
-  // document — 200 or 404. Keep the main frame's last navigation response so
-  // that status still decides the bucket; only a host that never sent the
+  // document, 200 or 404. Keep the main frame's last navigation response so
+  // that status still decides the outcome; only a host that never sent the
   // document counts as timed out. A 3xx as the last response means the
   // redirect target never answered, which is a real timeout.
   let documentResponse = null;
@@ -87,41 +150,18 @@ async function attemptVerify(page, url) {
     const headers = response ? response.headers() : {};
     const retryAfter = headers['retry-after'];
 
-    // Three distinct flavors of "not broken":
-    //   reachable: 2xx — the page actually loaded for the browser
-    //   withheld: 403/999 — the resource exists but gates automated clients;
-    //             429 — rate-limited/bot-gated (does NOT imply resource exists)
-    //   temporary: any 5xx — the host answered but could not serve the page.
-    //     Link rot is a 4xx condition; a 5xx says the server is unwell, not
-    //     that the link is wrong, so it never counts as broken. A navigation
-    //     timeout (catch path below) is temporary for the same reason.
-    // success keeps the broad "not broken" meaning so callers that only
-    // care about pass/fail don't have to inspect both flags.
-    //
-    // This bucket previously required explicit maintenance-page content to
-    // admit a 503, which made overload and abuse-mitigation 503s — the kind
-    // GitHub returns to CI runner IPs — report as permanently broken and
-    // demand manual fixes that could not be made. Maintenance markers are
-    // still collected below, as reporting detail rather than the entry
-    // condition.
-    const reachable = !!(response && response.ok());
-    const withheld = !!(response && (status === 403 || status === 429 || status === 999));
-    // Only a numeric status can be a 5xx: `status` is the string 'NO_RESPONSE'
-    // when the browser got no response object at all, which stays broken.
-    const temporary = typeof status === 'number' && status >= 500 && status <= 599;
-    let maintenanceSignals = [];
+    const maintenanceSignals = [];
     if (status === 503) {
-      // Distinguishes a declared maintenance window from generic overload.
-      // Both are temporary, so this only enriches the report. Retry-After
-      // stays corroborating evidence — servers also send it for overload and
-      // abuse mitigation, so it is never a primary signal.
+      // Tells a declared maintenance window from generic overload. It only
+      // enriches the report. Retry-After stays corroborating evidence: servers
+      // also send it for overload and abuse mitigation, so it is never a
+      // primary signal.
       let pageHtml = '';
       try {
         pageHtml = (await page.content()).toLowerCase();
       } catch {
-        // Content unavailable (frame detached, navigation raced). The 5xx
-        // classification above already stands; markers are optional detail,
-        // so swallow this rather than demoting the URL to broken.
+        // Content unavailable (frame detached, navigation raced). The status
+        // already says enough; markers are optional detail.
       }
       const maintenanceMarkers = [
         'scheduled maintenance',
@@ -142,34 +182,25 @@ async function attemptVerify(page, url) {
       status,
       finalUrl: page.url(),
       redirected: page.url() !== url,
-      reachable,
-      withheld,
-      temporary,
-      timedOut: false,
       loadTimedOut,
       retryAfter,
-      maintenanceSignals,
-      success: reachable || withheld || temporary
+      maintenanceSignals
     };
   } catch (error) {
     // Capture the last URL Playwright navigated to before the error, so
-    // redirect-aware bucketing (e.g. isAuthRequiredDomain) works even when
+    // redirect-aware classification (e.g. isAuthRequiredDomain) works even when
     // page.goto() throws mid-redirect. Fall back to the original url if
     // Playwright hasn't navigated yet (page.url() returns 'about:blank').
     const currentUrl = page.url();
     const finalUrl = (currentUrl && currentUrl !== 'about:blank') ? currentUrl : url;
-    const timedOut = isTimeoutError(error);
     return {
       url,
       finalUrl,
       redirected: finalUrl !== url,
       error: error.message,
-      reachable: false,
-      withheld: false,
-      temporary: timedOut,
-      timedOut,
+      errorKind: errorKindOf(error),
       loadTimedOut: false,
-      success: timedOut
+      maintenanceSignals: []
     };
   } finally {
     page.off('response', onResponse);

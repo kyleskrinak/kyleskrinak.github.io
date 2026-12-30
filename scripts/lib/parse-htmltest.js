@@ -2,7 +2,7 @@
  * Parse htmltest output into the set of external URLs worth re-checking in a
  * real browser (tier 2 of the two-tier link check).
  *
- * Extracted from check-links.js so the parsing can be tested directly: the
+ * This file is separate from check-links.js so tests can reach the parsing: the
  * orchestrator runs htmltest, exits the process and launches Chromium, none of
  * which belongs in a unit test.
  */
@@ -23,7 +23,7 @@ import { isLinkRotStatus } from './bucket-link-results.js';
 // having to guess where it ends — an earlier version trimmed trailing
 // punctuation and would have mangled a legitimate URL ending in ')', such as a
 // Wikipedia disambiguation link.
-const FAILURE_LINE = /^\s*(.*?)\s+---\s+\S+\s+-->\s*(\S*)/;
+const FAILURE_LINE = /^\s*(.*?)\s+---\s+(\S+)\s+-->\s*(\S*)/;
 
 const ANSI = /\u001b\[[0-9;]*m/g;
 
@@ -33,9 +33,9 @@ const ANSI = /\u001b\[[0-9;]*m/g;
 // Forwarding it to tier 2 would launder an accessibility defect into a pass,
 // because the image answers 200 and tier 2 only reports on reachability.
 //
-// So the message decides the route, and only these shapes — an HTTP status, a Go
-// transport error from htmltest's URL check, or htmltest's own timeout — mean
-// "the network was consulted".
+// So the message decides the route, and only these shapes mean that htmltest
+// consulted the network: an HTTP status, a Go transport error from htmltest's
+// URL check, or htmltest's own timeout.
 const NETWORK_MESSAGES = [
   /^Non-OK status:\s*\d{3}\b/,
   /^(?:Get|Head|Post)\s+"[^"]*":/,
@@ -43,15 +43,15 @@ const NETWORK_MESSAGES = [
 ];
 
 /**
- * Anything whose message is not recognisably a network outcome is treated as a
- * markup, accessibility or internal-reference failure and is fatal.
+ * Any message that is not recognisably a network outcome counts as a markup,
+ * accessibility, or internal-reference failure, and is fatal.
  *
- * This direction is deliberate. Defaulting an unrecognised message to "network"
- * would let a new htmltest check pass the gate silently; defaulting it to fatal
- * can only cause a loud, reported failure that names the offending line. Issue
- * #391's real damage was silence — a URL that reached no bucket failed the gate
- * with nothing in the report to explain it — so the fail-closed direction is
- * what keeps that from recurring, not the matching itself.
+ * Why fail closed: defaulting an unrecognised message to "network" would let a
+ * new htmltest check pass the gate silently; defaulting it to fatal can only
+ * cause a loud, reported failure that names the offending line. Issue #391's
+ * real damage was silence: a URL that reached no bucket failed the gate with
+ * nothing in the report to explain it. The fail-closed direction keeps that
+ * from recurring, not the matching itself.
  */
 function isNetworkMessage(message) {
   return NETWORK_MESSAGES.some(pattern => pattern.test(message));
@@ -60,10 +60,10 @@ function isNetworkMessage(message) {
 /**
  * How much a status says about the link, for choosing between two diagnostics
  * of the same URL: a 404/410 (the resource is gone) outranks any other status,
- * which outranks none at all (a timeout, DNS or TLS error).
+ * which outranks none at all (a timeout, DNS, or TLS error).
  *
- * Link rot has to win outright, not just beat null: check-links.js fails a
- * browser timeout only when htmltest saw a 404 or 410, so a 403 or 503 that
+ * Link rot has to win outright, not just beat null: an htmltest 404 or 410
+ * makes a link dead when the browser couldn't tell, so a 403 or 503 that
  * happened to print first must not hide one.
  * @param {number|null|undefined} status
  * @returns {number}
@@ -75,7 +75,7 @@ function statusRank(status) {
 
 /**
  * Canonical URL for deduplication. Share buttons differ only in their query
- * string, so the base URL is checked once rather than once per shared post.
+ * string, so the check covers the base URL once rather than once per shared post.
  * @param {string} url
  * @returns {string}
  */
@@ -117,22 +117,35 @@ export function getCanonicalUrl(url) {
 }
 
 /**
+ * The site path a reader would open for a file htmltest names, such as
+ * posts/x/index.html. Only index.html files have a directory URL.
+ * @param {string} document - path relative to dist/
+ * @returns {string}
+ */
+function sitePathOf(document) {
+  return '/' + document.replace(/^\/+/, '').replace(/(^|\/)index\.html$/, '$1');
+}
+
+/**
  * Split htmltest's failures into external URLs for browser verification and
  * failures that must fail the build on their own.
  *
  * @param {string} output - combined stdout+stderr from htmltest
- * @returns {{failedUrls: string[], statusByUrl: Map<string, number|null>, totalFailures: number, skippedCount: number, nonNetworkFailures: string[]}}
+ * @returns {{failedUrls: string[], statusByUrl: Map<string, number|null>, pagesByUrl: Map<string, string[]>, totalFailures: number, skippedCount: number, nonNetworkFailures: string[]}}
  *   failedUrls is one representative URL per canonical group. statusByUrl maps
  *   every URL seen to its most telling status (404/410 over any other status,
  *   any status over none), or null when no failure carried a status (a
- *   timeout, DNS or TLS error). nonNetworkFailures holds the verbatim lines that
- *   tier 2 cannot adjudicate — markup, accessibility and internal references —
- *   which the caller must treat as fatal regardless of what tier 2 concludes.
+ *   timeout, DNS, or TLS error). pagesByUrl maps each URL in failedUrls to the
+ *   site paths of the pages that hold any URL in its canonical group.
+ *   nonNetworkFailures holds the verbatim lines that tier 2 cannot adjudicate
+ *   (markup, accessibility, and internal references), which the caller must
+ *   treat as fatal regardless of what tier 2 concludes.
  */
 export function parseHtmltestFailures(output) {
   const statusByUrl = new Map();
   const allUrls = [];
   const nonNetworkFailures = [];
+  const pagesByCanonical = new Map();
 
   const lines = String(output ?? '').replace(ANSI, '').split('\n');
 
@@ -141,7 +154,7 @@ export function parseHtmltestFailures(output) {
     if (!match) continue;
 
     const message = match[1].trim();
-    const url = match[2];
+    const url = match[3];
 
     const isExternal = /^https?:\/\//.test(url);
 
@@ -161,11 +174,15 @@ export function parseHtmltestFailures(output) {
     }
 
     allUrls.push(url);
+
+    const canonical = getCanonicalUrl(url);
+    if (!pagesByCanonical.has(canonical)) pagesByCanonical.set(canonical, new Set());
+    pagesByCanonical.get(canonical).add(sitePathOf(match[2]));
   }
 
   // Collapse to one representative per canonical URL, preferring the
   // highest-ranked status so the report can show it and a 404/410 anywhere in
-  // the group still reaches check-links.js's timeout guard.
+  // the group still reaches the classification in bucket-link-results.js.
   const canonicalToRepUrl = new Map();
 
   for (const url of allUrls) {
@@ -185,10 +202,14 @@ export function parseHtmltestFailures(output) {
   }
 
   const failedUrls = [...canonicalToRepUrl.values()];
+  const pagesByUrl = new Map(
+    [...canonicalToRepUrl].map(([canonical, url]) => [url, [...pagesByCanonical.get(canonical)]])
+  );
 
   return {
     failedUrls,
     statusByUrl,
+    pagesByUrl,
     totalFailures: allUrls.length,
     skippedCount: allUrls.length - failedUrls.length,
     nonNetworkFailures

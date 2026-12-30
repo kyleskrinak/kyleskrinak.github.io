@@ -23,7 +23,7 @@ Brief summary of the changes in this PR.
 
 - [ ] Local build succeeds: `npm run build`.
 - [ ] Visual regression tests pass: `npm run test:visual:docker` (CI runs them on PRs to develop).
-- [ ] `npm run check:links` finds no new broken links (nightly linkwatch checks again after the promotion to `main`).
+- [ ] `npm run check:links` finds no new dead links, and each new link it couldn't tell about opens by hand (nightly linkwatch checks again after the promotion to `main`).
 - [ ] `npm run test:console` passes (no JavaScript console errors).
 - [ ] Local preview works: `npm run preview` (if UI changes).
 - [ ] CI passes on the PR into `develop` (GitHub Actions).

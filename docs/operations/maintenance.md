@@ -41,7 +41,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   T["maintenance-reminder.yml, the 1st of each month"] --> MI["monthly maintenance issue: the Monthly list"]
-  T -- "January, April, July, and October" --> QI["quarterly maintenance issue: the Quarterly list"]
+  T -- "January, April, July, and October" --> QI["quarterly maintenance issue: the Quarterly list, plus the links that failed every night for a week"]
   MI --> W["Kyle works the list and posts what he found as comments; a session works an item when he asks"]
   QI --> W
   W --> C["Kyle closes the issue when he finishes the list"]
@@ -53,9 +53,9 @@ flowchart LR
 
 These run without anyone starting them:
 
-- **`linkwatch.yml`** (nightly): builds the site, runs the [two-tier link check](../link-checking.md), and opens or updates a tracking issue when the link check fails.
+- **`linkwatch.yml`** (nightly): builds the site, runs the [two-tier link check](../link-checking.md), and opens or updates a tracking issue when the link check fails. It also saves the links that didn't work, which the quarterly maintenance issue reads.
 - **`weightwatch.yml`** (nightly): measures production's page weight against a 512 KiB budget. It opens or updates the "Live page weight report" issue when the site goes over, and the "Production unreachable" issue when the home page doesn't answer or answers with a status outside 2xx. Any other error fails the run, which then opens no issue. A manual dispatch can set another page or budget, to test either issue.
-- **`maintenance-reminder.yml`** (the 1st of each month): opens the monthly maintenance issue, which copies the [Monthly](#monthly) list as checkboxes. In January, April, July, and October it also opens the quarterly maintenance issue from the [Quarterly](#quarterly) list. It skips a list whose issue for the period is still open, and fails when it can't find the list's heading. A failed run opens no issue for the list it missed, so GitHub's failed-run notice gives the only signal; after any fix reaches main, Kyle dispatches the workflow for each missed list.
+- **`maintenance-reminder.yml`** (the 1st of each month): opens the monthly maintenance issue, which copies the [Monthly](#monthly) list as checkboxes. In January, April, July, and October it also opens the quarterly maintenance issue from the [Quarterly](#quarterly) list, and adds each link that failed on all of the last seven nights ([Quarterly List](../link-checking.md#quarterly-list)). When it can't collect those links, it opens the issue anyway and says there that the list is missing. It skips a list whose issue for the period is still open, and fails when it can't find the list's heading. A failed run opens no issue for the list it missed, so GitHub's failed-run notice gives the only signal; after any fix reaches main, Kyle dispatches the workflow for each missed list.
 - **`resume-review-reminder.yml`** (first Monday of January, April, July, and October): opens the quarterly resume review issue.
 - **Renovate** (Mondays before 9am ET): opens dependency PRs to `develop`, plus the weekly lock file maintenance PR. Security PRs skip the 7-day minimum age and the Monday window. See [Supply-Chain Security](./supply-chain.md#automated-updates--renovate).
 
@@ -79,6 +79,7 @@ Kyle owns each maintenance issue: a session works an item when he asks, and he c
 - Run the [Lighthouse audit](#lighthouse-audit)
 - Run the [security settings checklist](#security-settings-checklist)
 - Run the [inventory check](#inventory-check)
+- Open each link under "Links that failed every night" in this issue: tick its box if it works, or fix the link if it doesn't (see [Quarterly List](../link-checking.md#quarterly-list))
 - Review the link checker's `IgnoreURLs` list per [Ignore List Guidelines](../link-checking.md#ignore-list-guidelines)
 - Run the [doc retirement review](#doc-retirement-review)
 

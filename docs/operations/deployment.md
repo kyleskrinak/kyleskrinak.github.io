@@ -200,7 +200,8 @@ On failure, the workflow uploads the diff images as an artifact. To update basel
 The nightly `linkwatch.yml` workflow runs the link check:
 - Runs htmltest + browser verification
 - Opens or updates a GitHub issue when the link check fails
-- Rechecks each htmltest link failure in a browser. A link that loads there, such as one on a site that answers bots with a 403, doesn't fail the check, and the report lists it as context
+- Rechecks each htmltest link failure in a browser. Only a dead link fails the check. The report also lists the links that load in the browser and the links the check couldn't tell about
+- Saves the links that didn't work, for the quarterly maintenance issue
 
 See also:
 - [Visual Regression Testing](../testing/visual-regression.md): visual regression details

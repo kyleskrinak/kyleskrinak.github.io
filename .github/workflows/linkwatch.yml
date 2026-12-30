@@ -50,6 +50,7 @@ jobs:
         id: check-links
         env:
           PLAYWRIGHT_HEADED: false
+          LINK_RESULTS_FILE: link-results.json
         run: |
           set +e
           npm run check:links > link-report.txt 2>&1
@@ -75,7 +76,7 @@ jobs:
             const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
 
             // The check fails for two unrelated reasons, and the report must not
-            // conflate them: the browser adjudicates a broken external link,
+            // conflate them: the browser adjudicates a dead external link,
             // while a markup or internal-reference failure bypasses tier 2 entirely
             // (a markup-only run exits before Chromium even starts).
             const body =
@@ -85,10 +86,12 @@ jobs:
               `- Commit: ${context.sha}\n\n` +
               `Report:\n\`\`\`\n${report}\n\`\`\`\n\n` +
               `**How to read this report**\n\n` +
-              `- **Broken links** — the report lists them under 'need manual attention'. ` +
-              `They failed htmltest AND browser verification, so the URL is genuinely ` +
-              `unreachable. The report also lists, as context, links that work in a real ` +
-              `browser (403s, bot detection) and hosts that return 5xx; neither fails the check.\n` +
+              `- **Dead links** — the report lists them under 'Dead', each with its reason ` +
+              `and the page that holds it: a 404 or 410, a DNS failure that happened twice, ` +
+              `a TLS or certificate error, an invalid URL, or any failure on this site's ` +
+              `own domain. The report also lists links that work in a real browser, and ` +
+              `links the check couldn't tell about, such as a 403 from a bot blocker, a ` +
+              `5xx, or a timeout. Neither fails the check.\n` +
               `- **Markup, accessibility, or internal-reference failures** — the report lists ` +
               `them under 'browser verification cannot excuse'. A browser cannot adjudicate ` +
               `these: an image the page references may answer 200 while its alt attribute ` +
@@ -122,3 +125,17 @@ jobs:
                 body
               });
             }
+
+      # maintenance-reminder.yml reads the last seven nights of these files for
+      # the quarterly issue. This step runs last, and runs even when the issue
+      # step fails, so neither step can block the other. The check writes no
+      # file when it can't account for htmltest's failures; upload-artifact
+      # then warns and passes.
+      - name: Save the links that didn't work
+        if: ${{ !cancelled() && steps.check-links.conclusion == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: link-results
+          path: link-results.json
+          retention-days: 30
+          overwrite: true

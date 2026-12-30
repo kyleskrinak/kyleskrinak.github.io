@@ -1,11 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { verifyUrl } from "../../scripts/lib/verify-url.js";
+import {
+  DNS_RECHECK_DELAY_MS,
+  confirmDnsFailures,
+  verifyUrl,
+} from "../../scripts/lib/verify-url.js";
 
 /**
  * verifyUrl only touches page.goto(), page.content() and page.url(), so a stub
- * covers the classification logic without launching Chromium. That keeps these
+ * covers the logic without launching Chromium. That keeps these
  * tests runnable in unit-tests.yml, which does not install Playwright browsers,
  * and lets us exercise paths a real browser makes hard to reach on demand —
  * a null response, a thrown navigation, a content() call that fails.
@@ -82,26 +86,16 @@ function makePage({
   };
 }
 
-const bucketOf = r =>
-  r.reachable ? "reachable" : r.withheld ? "withheld" : r.temporary ? "temporary" : "broken";
-
-describe("verifyUrl classification", () => {
-  it("treats 2xx as reachable", async () => {
-    for (const status of [200, 201, 204, 299]) {
+describe("verifyUrl statuses", () => {
+  it("reports the status with no error for any answered request", async () => {
+    for (const status of [200, 204, 304, 400, 403, 404, 410, 429, 451, 500, 503, 999]) {
       const r = await verifyUrl(makePage({ status }), "https://example.com/");
-      assert.equal(bucketOf(r), "reachable", `status ${status}`);
-      assert.equal(r.success, true);
-    }
-  });
-
-  // The issue #391 regression: GitHub load-sheds against CI runner IPs with a
-  // bare 503 carrying no maintenance text. That must not read as link rot.
-  it("treats every 5xx as temporary, with or without maintenance markers", async () => {
-    for (const status of [500, 501, 502, 503, 504, 599]) {
-      const r = await verifyUrl(makePage({ status }), "https://example.com/");
-      assert.equal(bucketOf(r), "temporary", `status ${status}`);
-      assert.equal(r.success, true, `status ${status} should not fail the gate`);
-      assert.deepEqual(r.maintenanceSignals, [], `status ${status} has no markers`);
+      assert.equal(r.status, status);
+      assert.equal(r.error, undefined, `status ${status}`);
+      assert.equal(r.errorKind, undefined, `status ${status}`);
+      assert.equal(r.loadTimedOut, false, `status ${status}`);
+      assert.equal(r.attempts, 1, `status ${status}`);
+      assert.deepEqual(r.maintenanceSignals, [], `status ${status}`);
     }
   });
 
@@ -114,7 +108,6 @@ describe("verifyUrl classification", () => {
       }),
       "https://example.com/"
     );
-    assert.equal(bucketOf(r), "temporary");
     assert.deepEqual(r.maintenanceSignals, ["maintenance page content", "Retry-After: 120"]);
   });
 
@@ -135,50 +128,24 @@ describe("verifyUrl classification", () => {
       makePage({ status: 503, body: "<p>Service Unavailable</p>", headers: { "retry-after": "30" } }),
       "https://example.com/"
     );
-    assert.equal(bucketOf(r), "temporary");
     assert.deepEqual(r.maintenanceSignals, []);
     assert.equal(r.retryAfter, "30", "still reported as a field");
   });
 
-  it("stays temporary when page.content() throws on a 503", async () => {
-    // A detached frame or raced navigation must not demote a 5xx to broken.
+  it("keeps the 503 when page.content() throws", async () => {
     const r = await verifyUrl(
       makePage({ status: 503, contentError: "frame was detached" }),
       "https://example.com/"
     );
-    assert.equal(bucketOf(r), "temporary");
-    assert.equal(r.success, true);
+    assert.equal(r.status, 503);
+    assert.equal(r.errorKind, undefined);
     assert.deepEqual(r.maintenanceSignals, []);
   });
 
-  it("treats 403, 429 and 999 as withheld", async () => {
-    for (const status of [403, 429, 999]) {
-      const r = await verifyUrl(makePage({ status }), "https://example.com/");
-      assert.equal(bucketOf(r), "withheld", `status ${status}`);
-      assert.equal(r.success, true);
-    }
-  });
-
-  it("treats 4xx other than 403/429 as broken — link rot still fails", async () => {
-    for (const status of [400, 404, 410, 451]) {
-      const r = await verifyUrl(makePage({ status }), "https://example.com/gone");
-      assert.equal(bucketOf(r), "broken", `status ${status}`);
-      assert.equal(r.success, false, `status ${status} must fail the gate`);
-    }
-  });
-
-  it("treats a 3xx that never resolves as broken", async () => {
-    // response.ok() is false for a bare 3xx; Playwright follows redirects, so a
-    // 3xx surfacing here means the chain did not end at a 2xx.
-    const r = await verifyUrl(makePage({ status: 304 }), "https://example.com/");
-    assert.equal(bucketOf(r), "broken");
-  });
-
-  it("treats a null response as broken rather than a 5xx", async () => {
+  it("reports NO_RESPONSE when goto returns null", async () => {
     const r = await verifyUrl(makePage({ nullResponse: true }), "https://example.com/");
     assert.equal(r.status, "NO_RESPONSE");
-    assert.equal(bucketOf(r), "broken");
-    assert.equal(r.success, false);
+    assert.equal(r.errorKind, undefined);
   });
 });
 
@@ -197,35 +164,38 @@ describe("verifyUrl redirect and error reporting", () => {
     assert.equal(r.redirected, false);
   });
 
-  it("returns the error message and keeps every bucket false when goto throws", async () => {
-    const r = await verifyUrl(
-      makePage({ gotoError: "net::ERR_CONNECTION_REFUSED" }),
-      "https://example.com/"
-    );
-    assert.equal(r.error, "net::ERR_CONNECTION_REFUSED");
-    assert.equal(r.reachable, false);
-    assert.equal(r.withheld, false);
-    assert.equal(r.temporary, false);
-    assert.equal(r.success, false);
-    assert.equal(r.status, undefined, "no status to report");
-    assert.equal(r.timedOut, false);
+  it("names the kind of each thrown error", async () => {
+    for (const [message, kind] of [
+      ["net::ERR_NAME_NOT_RESOLVED at https://gone.example/", "dns"],
+      ["net::ERR_CERT_DATE_INVALID at https://example.com/", "tls"],
+      ["net::ERR_CERT_AUTHORITY_INVALID at https://example.com/", "tls"],
+      ["net::ERR_SSL_PROTOCOL_ERROR at https://example.com/", "tls"],
+      ["net::ERR_INVALID_URL at https://", "invalid-url"],
+      ["Protocol error (Page.navigate): Cannot navigate to invalid URL", "invalid-url"],
+      ["net::ERR_CONNECTION_REFUSED at https://example.com/", "other"],
+      ["net::ERR_CONNECTION_RESET at https://example.com/", "other"],
+      ["net::ERR_HTTP2_PROTOCOL_ERROR at https://example.com/", "other"],
+      ["something new", "other"],
+    ]) {
+      const r = await verifyUrl(makePage({ gotoError: message }), "https://example.com/");
+      assert.equal(r.errorKind, kind, message);
+      assert.equal(r.error, message);
+      assert.equal(r.status, undefined, "no status to report");
+      assert.equal(r.attempts, 1, message);
+    }
   });
 
-  // The issue #412 case: a host that never answers in 30s is unwell, like a
-  // 5xx, and must not fail the gate as link rot.
-  it("treats a navigation timeout as temporary", async () => {
+  // The issue #412 case: a host that doesn't answer in 30s.
+  it("names a navigation timeout and retries it once", async () => {
     for (const message of [
       "page.goto: Timeout 30000ms exceeded.",
       "net::ERR_TIMED_OUT at https://example.com/",
       "net::ERR_CONNECTION_TIMED_OUT at https://example.com/",
     ]) {
       const r = await verifyUrl(makePage({ gotoError: message }), "https://example.com/");
-      assert.equal(bucketOf(r), "temporary", message);
-      assert.equal(r.timedOut, true, message);
-      assert.equal(r.success, true, `${message} should not fail the gate`);
+      assert.equal(r.errorKind, "timeout", message);
       assert.equal(r.error, message);
-      assert.equal(r.status, undefined);
-      assert.equal(r.attempts, 2, "a timeout is retried once before it counts");
+      assert.equal(r.attempts, 2, message);
     }
   });
 
@@ -237,28 +207,14 @@ describe("verifyUrl redirect and error reporting", () => {
       throw error;
     };
     const r = await verifyUrl(page, "https://example.com/");
-    assert.equal(bucketOf(r), "temporary");
-    assert.equal(r.timedOut, true);
-  });
-
-  it("keeps DNS, refused-connection and TLS failures broken", async () => {
-    // A dead domain surfaces as ERR_NAME_NOT_RESOLVED; that is link rot.
-    for (const message of [
-      "net::ERR_NAME_NOT_RESOLVED at https://gone.example/",
-      "net::ERR_CONNECTION_REFUSED at https://example.com/",
-      "net::ERR_CERT_DATE_INVALID at https://example.com/",
-    ]) {
-      const r = await verifyUrl(makePage({ gotoError: message }), "https://example.com/");
-      assert.equal(bucketOf(r), "broken", message);
-      assert.equal(r.timedOut, false, message);
-      assert.equal(r.success, false, `${message} must fail the gate`);
-    }
+    assert.equal(r.errorKind, "timeout");
   });
 
   it("retries a timeout once and uses the second answer", async () => {
     const page = makePage({ gotoError: "page.goto: Timeout 30000ms exceeded.", failTimes: 1, status: 200 });
     const r = await verifyUrl(page, "https://example.com/");
-    assert.equal(bucketOf(r), "reachable");
+    assert.equal(r.status, 200);
+    assert.equal(r.errorKind, undefined);
     assert.equal(r.attempts, 2);
     assert.equal(page.gotoCalls, 2);
   });
@@ -266,7 +222,6 @@ describe("verifyUrl redirect and error reporting", () => {
   it("does not retry errors other than timeouts", async () => {
     const page = makePage({ gotoError: "net::ERR_NAME_NOT_RESOLVED at https://gone.example/" });
     const r = await verifyUrl(page, "https://gone.example/");
-    assert.equal(bucketOf(r), "broken");
     assert.equal(r.attempts, 1);
     assert.equal(page.gotoCalls, 1);
   });
@@ -276,11 +231,6 @@ describe("verifyUrl redirect and error reporting", () => {
     const r = await verifyUrl(page, "https://example.com/", { timeoutRetries: 0 });
     assert.equal(r.attempts, 1);
     assert.equal(page.gotoCalls, 1);
-  });
-  it("does not mark a 5xx as timed out", async () => {
-    const r = await verifyUrl(makePage({ status: 504 }), "https://example.com/");
-    assert.equal(bucketOf(r), "temporary");
-    assert.equal(r.timedOut, false);
   });
 
   it("falls back to the original URL when goto throws before navigating", async () => {
@@ -295,7 +245,7 @@ describe("verifyUrl redirect and error reporting", () => {
   });
 
   it("keeps the redirect destination when goto throws mid-redirect", async () => {
-    // Bucketing for auth-required domains depends on the effective URL, so the
+    // Classification of sign-in domains depends on the effective URL, so the
     // last URL navigated to has to survive the throw.
     const page = makePage({ gotoError: "boom", finalUrl: "https://www.linkedin.com/login" });
     const r = await verifyUrl(page, "https://www.linkedin.com/in/someone");
@@ -305,34 +255,19 @@ describe("verifyUrl redirect and error reporting", () => {
 });
 
 // waitUntil 'load' waits on subresources too, so goto() can time out after the
-// server already sent the document. That status must decide the bucket.
+// server already sent the document. That status must decide the outcome.
 describe("verifyUrl when the load event times out after the document arrived", () => {
   const TIMEOUT = "page.goto: Timeout 30000ms exceeded.";
 
-  it("classifies a 200 document as reachable, without retrying", async () => {
-    const page = makePage({ gotoError: TIMEOUT, documentResponses: [makeResponse(200)] });
-    const r = await verifyUrl(page, "https://example.com/");
-    assert.equal(bucketOf(r), "reachable");
-    assert.equal(r.status, 200);
-    assert.equal(r.loadTimedOut, true);
-    assert.equal(r.timedOut, false);
-    assert.equal(page.gotoCalls, 1);
-  });
-
-  it("classifies a 404 document as broken rather than temporary", async () => {
-    const page = makePage({ gotoError: TIMEOUT, documentResponses: [makeResponse(404)] });
-    const r = await verifyUrl(page, "https://example.com/gone");
-    assert.equal(bucketOf(r), "broken");
-    assert.equal(r.status, 404);
-    assert.equal(r.success, false);
-  });
-
-  it("classifies a 503 document as temporary by status, not as a timeout", async () => {
-    const page = makePage({ gotoError: TIMEOUT, documentResponses: [makeResponse(503)] });
-    const r = await verifyUrl(page, "https://example.com/");
-    assert.equal(bucketOf(r), "temporary");
-    assert.equal(r.status, 503);
-    assert.equal(r.timedOut, false);
+  it("keeps the status of a document that arrived, without retrying", async () => {
+    for (const status of [200, 404, 503]) {
+      const page = makePage({ gotoError: TIMEOUT, documentResponses: [makeResponse(status)] });
+      const r = await verifyUrl(page, "https://example.com/");
+      assert.equal(r.status, status);
+      assert.equal(r.errorKind, undefined, `status ${status}`);
+      assert.equal(r.loadTimedOut, true, `status ${status}`);
+      assert.equal(page.gotoCalls, 1, `status ${status}`);
+    }
   });
 
   it("uses the last main-frame response in a redirect chain", async () => {
@@ -342,14 +277,12 @@ describe("verifyUrl when the load event times out after the document arrived", (
     });
     const r = await verifyUrl(page, "https://example.com/old");
     assert.equal(r.status, 404);
-    assert.equal(bucketOf(r), "broken");
   });
 
   it("treats a redirect whose target never answered as a timeout", async () => {
     const page = makePage({ gotoError: TIMEOUT, documentResponses: [makeResponse(302)] });
     const r = await verifyUrl(page, "https://example.com/old");
-    assert.equal(r.timedOut, true);
-    assert.equal(bucketOf(r), "temporary");
+    assert.equal(r.errorKind, "timeout");
   });
 
   it("ignores navigation responses from child frames", async () => {
@@ -358,7 +291,7 @@ describe("verifyUrl when the load event times out after the document arrived", (
       documentResponses: [makeResponse(200, {}, CHILD_FRAME)],
     });
     const r = await verifyUrl(page, "https://example.com/");
-    assert.equal(r.timedOut, true);
+    assert.equal(r.errorKind, "timeout");
   });
 
   it("does not use a document response when the error is not a timeout", async () => {
@@ -367,12 +300,83 @@ describe("verifyUrl when the load event times out after the document arrived", (
       documentResponses: [makeResponse(200)],
     });
     const r = await verifyUrl(page, "https://example.com/");
-    assert.equal(bucketOf(r), "broken");
+    assert.equal(r.status, undefined);
+    assert.equal(r.errorKind, "other");
   });
 
   it("removes its response listener after every attempt", async () => {
     const page = makePage({ gotoError: TIMEOUT });
     await verifyUrl(page, "https://example.com/");
     assert.equal(page.listenerCount, 0);
+  });
+});
+
+// A resolver hiccup gives a live site the same error as a dead domain, so a DNS
+// failure counts only when it happens twice.
+describe("confirmDnsFailures", () => {
+  const dns = url => ({ url, errorKind: "dns", error: "net::ERR_NAME_NOT_RESOLVED", attempts: 1 });
+  const ok = url => ({ url, status: 200, attempts: 1 });
+
+  const run = async (results, { answer = dns, remaining = 10, now = 0 } = {}) => {
+    const looked = [];
+    const sleeps = [];
+    const retryBudget = {
+      remaining,
+      record(n) { this.remaining -= n; },
+    };
+    const checked = await confirmDnsFailures({
+      results,
+      verify: async url => { looked.push(url); return answer(url); },
+      retryBudget,
+      firstDnsFailureAt: 0,
+      now: () => now,
+      sleep: async ms => { sleeps.push(ms); },
+    });
+    return { checked, looked, sleeps, retryBudget };
+  };
+
+  it("confirms a DNS failure that repeats", async () => {
+    const { checked, retryBudget } = await run([dns("https://gone.example/")]);
+    assert.equal(checked[0].dnsConfirmed, true);
+    assert.equal(checked[0].attempts, 2);
+    assert.equal(retryBudget.remaining, 9);
+  });
+
+  it("uses the second answer when the name resolves", async () => {
+    const { checked } = await run([dns("https://a.example/")], { answer: ok });
+    assert.equal(checked[0].status, 200);
+    assert.equal(checked[0].errorKind, undefined);
+    assert.equal(checked[0].dnsConfirmed, undefined);
+  });
+
+  it("looks again only at DNS failures, and keeps the order", async () => {
+    const results = [ok("https://a.example/"), dns("https://b.example/"), ok("https://c.example/")];
+    const { checked, looked } = await run(results);
+    assert.deepEqual(looked, ["https://b.example/"]);
+    assert.deepEqual(checked.map(r => r.url), results.map(r => r.url));
+  });
+
+  it("waits out only what is left of the delay", async () => {
+    assert.deepEqual((await run([dns("https://a.example/")])).sleeps, [DNS_RECHECK_DELAY_MS]);
+    assert.deepEqual(
+      (await run([dns("https://a.example/")], { now: DNS_RECHECK_DELAY_MS - 5 })).sleeps, [5]);
+    assert.deepEqual(
+      (await run([dns("https://a.example/")], { now: DNS_RECHECK_DELAY_MS + 1 })).sleeps, []);
+  });
+
+  it("does not wait when no DNS failure needs a second look", async () => {
+    const { sleeps, looked } = await run([ok("https://a.example/")]);
+    assert.deepEqual([sleeps, looked], [[], []]);
+  });
+
+  it("leaves a failure unconfirmed once the budget runs out", async () => {
+    const results = [dns("https://a.example/"), dns("https://b.example/")];
+    const { checked } = await run(results, { remaining: 1 });
+    assert.equal(checked[0].dnsConfirmed, true);
+    assert.equal(checked[1], results[1]);
+
+    const none = await run(results, { remaining: 0 });
+    assert.deepEqual([none.sleeps, none.looked], [[], []]);
+    assert.equal(none.checked, results);
   });
 });
