@@ -3,7 +3,18 @@ title: About Kyle Skrinak
 description: Kyle Skrinak's life on the technical side of creativity, from typesetting to page layout to press flats to the web, and the teams that make that happen.
 ---
 
+import { Image } from "astro:assets";
 import CurrentRole from "@/components/CurrentRole.astro";
+import portrait from "./kyle-skrinak.webp";
+
+<Image
+  src={portrait}
+  alt="Kyle Skrinak in a navy blazer, standing in front of dark green foliage"
+  width={240}
+  height={240}
+  loading="eager"
+  class="mt-0 mb-6 rounded-lg sm:float-right sm:mt-1 sm:mb-4 sm:ms-6"
+/>
 
 Fresh from the Philadelphia College of Art in 1984, I planned to set NYC ablaze with my unique illustrations for a handsome living. When that utterly and quickly failed, I found work at a downtown graphic arts shop. Turns out that was the portal into what became a life on the technical side of creativity, from typesetting to page layout to press flats to the web, and finally managing websites at scale, and the teams that make that happen.
 

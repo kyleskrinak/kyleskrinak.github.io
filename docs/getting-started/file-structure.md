@@ -25,7 +25,7 @@ See [README.md - Project Structure](../../README.md#-project-structure) for the 
 │   │   │       ├── index.md        # or index.mdx
 │   │   │       └── *.webp          # Co-located images
 │   │   └── pages/
-│   │       ├── about.mdx           # A page as a single file
+│   │       ├── workflow.mdx        # A page as a single file
 │   │       └── <slug>/             # or a directory with co-located images
 │   │           └── index.md
 │   ├── components/       # Reusable Astro components
@@ -60,7 +60,7 @@ See [README.md - Project Structure](../../README.md#-project-structure) for the 
 **Content Collections**:
 - `src/content.config.ts` - Zod schemas for type-safe content (uses Astro's `image()` helper so frontmatter image paths resolve to `ImageMetadata`)
 - `src/content/posts/<slug>/index.{md,mdx}` - Blog posts as per-post directories with co-located images
-- `src/content/pages/` - Static pages, as a single file (`about.mdx`, `workflow.mdx`) or a directory with co-located images (`lchf/index.md`, `resume/index.md`). Each has a route file in `src/pages/` (`about.astro`, `lchf.astro`, `resume.astro`, `workflow.astro`) that reads its entry
+- `src/content/pages/` - Static pages, as a single file (`workflow.mdx`) or a directory with co-located images (`about/index.mdx`, `lchf/index.md`, `resume/index.md`). Each has a route file in `src/pages/` (`about.astro`, `lchf.astro`, `resume.astro`, `workflow.astro`) that reads its entry
 
 **Dynamic Routes**:
 - `src/pages/posts/[...slug]/index.astro` - Individual blog posts
