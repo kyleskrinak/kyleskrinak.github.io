@@ -104,7 +104,7 @@ Education has no admin line: each degree renders as a single heading (see `educa
 | The resume's lead admin line (its `##` heading and employer line) | `<!-- current-role -->` |
 | The `/resume/` meta description | `resumeMetaDescription()` in `src/pages/resume.astro` |
 | The `/resume/print/` meta description | the same function in `src/pages/resume/print/index.astro` |
-| The About page's current-position sentence | `src/content/pages/about.mdx` uses `src/components/CurrentRole.astro`, which reads the resume entry via `getEntry("pages", "resume")` |
+| The About page's current-position sentence | `src/content/pages/about/index.mdx` uses `src/components/CurrentRole.astro`, which reads the resume entry via `getEntry("pages", "resume")` |
 | The employer link in that sentence (`<a href>`) | the same `CurrentRole.astro` reads `current_role.employer_url` |
 
 Changing the job title in frontmatter changes every row that shows it. Before this wiring, the About page carried its own hand-typed copy, and the two drifted.
