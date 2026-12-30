@@ -1,14 +1,14 @@
 ---
 /**
  * CurrentRole Component
- * The About page's current position: "<title> for <employer link>".
+ * The About page's current position: "<title>, at <employer link>".
  *
  * The resume's current_role states the position once (title, employer, and the
  * employer's URL), and this component reads it. A hand-typed copy on the About
  * page is what let the two drift apart (docs/features/resume-source.md).
  *
  * Usage in MDX:
- * I'm Kyle Skrinak, the <CurrentRole />.
+ * Today I'm <CurrentRole />.
  *
  * Outside the resume, only About states the position. The home page and the post
  * bio describe the career instead (Kyle, 2026-12-15).
@@ -27,6 +27,6 @@ if (!currentRole)
   );
 ---
 
-{currentRole.title} for <a href={currentRole.employer_url}
+{currentRole.title}, at <a href={currentRole.employer_url}
   >{currentRole.employer}</a
 >

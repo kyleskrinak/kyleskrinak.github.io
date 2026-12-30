@@ -7,7 +7,7 @@ export default defineAstroPaperConfig({
     url: "https://kyle.skrinak.com/",
     title,
     description:
-      "What I learn by doing: web platforms, security, AI-assisted development, and stuff.",
+      "Professional and personal thoughts, and stories from the front lines of managing teams.",
     author: "Kyle Skrinak",
     profile: "https://kyle.skrinak.com/",
     ogImage: "og.png",

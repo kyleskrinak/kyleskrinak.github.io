@@ -41,7 +41,7 @@ After initial resistance, as in, "I must be destroying my cardiovascular system,
 
 ## Stasis, homey
 
-Nearly six years along now, I continue to enjoy sustained weight loss and improved health, and I’m only getting started. I have seen many wrinkles, hiccups, delights, and failures along the way, and I’ll be sharing my experiences on this blog. I expect to continually update this page, refining it to reflect my evolving understanding of the science and art of low-carb living.
+Nine and a half years along now, I continue to enjoy sustained weight loss and improved health, and I’m only getting started. I have seen many wrinkles, hiccups, delights, and failures along the way, and I’ll be sharing my experiences on this blog. I expect to continually update this page, refining it to reflect my evolving understanding of the science and art of low-carb living.
 
 I love this way of eating and despise all the misinformation that has messed up an entire nation’s culture and understanding of something as essential and as necessary as food.
 
