@@ -47,7 +47,7 @@ I love this way of eating and despise all the misinformation that has messed up 
 
 I came for weight loss and found a healthier way of living.
 
-_Last updated: 2026-07-23_
+_Last updated: 2026-12-30_
 
 ## Resources
 

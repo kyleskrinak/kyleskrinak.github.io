@@ -109,8 +109,6 @@ Education has no admin line: each degree renders as a single heading (see `educa
 
 Changing the job title in frontmatter changes every row that shows it. Before this wiring, the About page carried its own hand-typed copy, and the two drifted.
 
-The About page's meta description holds the one hand-typed copy of the title, because frontmatter can't read another file. When `current_role.title` changes, change the `description` in `src/content/pages/about.mdx` too.
-
 Outside the resume, only About states the position. The home page and the post bio describe the career instead (Kyle, 2026-12-15).
 
 The schema requires `location`, `start_date`, and `employer_url`, for two different reasons. The employer-line convention is `**Employer** — Location | Dates`, and the recognizer rejects a line missing either tail field, so that line never joins its heading (see below). The schema requires `employer_url` because the About page links the employer name: an optional field there would render a silently unlinked name rather than fail the build.
