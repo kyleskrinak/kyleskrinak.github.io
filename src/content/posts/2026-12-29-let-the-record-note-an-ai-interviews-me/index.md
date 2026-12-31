@@ -21,7 +21,7 @@ alt: An engraving of a mechanical figure in a turban standing behind a large
   a red coat working a small chessboard by candlelight.
 ---
 
-In April, I wrote about [what forty years of displacement looked like](https://kyle.skrinak.com/posts/2026-04-29-what-forty-years-of-displacement-looked-like-before-it-was-for-everyone/). Each wave made part of the workflow obsolete, and somebody still had to orchestrate the rest. That was my job. Now AI is learning to orchestrate, too. If it can replace a CEO, it can replace little ol' me.
+In April, I wrote about [what forty years of displacement looked like](https://kyle.skrinak.com/posts/2026-04-29-what-forty-years-of-displacement-looked-like-before-it-was-for-everyone/). Each change made a once-critical part of the workflow obsolete, though a person with that obsolete knowledge still had to facilitate the change. I was the one charged with coordinating the transition. Now AI is poised to replace everything. If it can replace a CEO, it can replace little ol' me.
 
 So I let one interview me. I had no expectations. The interview's premise is what I do and don't know. I wanted to use the back-and-forth to gain clarity and see where gaps exist in my understanding. It delivers.
 
@@ -89,7 +89,7 @@ We also chose to stick with traditional Drupal. The other model was headless, wh
 
 **Claude: I went looking for a loser in your win-win and didn't find one. But your résumé has you running both platforms later, the headless one included. Did running it change your mind?**
 
-**Kyle:** Hah, great question, and no, not really. I want to be careful in my response, since I thought the team managing it was doing a good job. I thought the headless methodology was flawed, not the team. I may have a bias, but I still manage to deliver a successful project, even with my reservations. You can do both. We also onboarded new DevOps ways of hosting sites and deploying changes, which improved things for everyone.
+**Kyle:** Hah, great question, and no, not really. I want to be careful in my response, since I thought the team managing it was doing a good job. I thought the headless methodology was flawed, not the team. I may have a bias, but I still managed to deliver a successful project, even with my reservations. You can do both. We also onboarded new DevOps ways of hosting sites and deploying changes, which improved things for everyone.
 
 **Is headless still the bee's knees in CMS? Look that up and share what you find.**
 
@@ -129,7 +129,7 @@ I do think AI pushes work upward, away from lower-skilled tasks, and creates a n
 
 **Claude:** To your second question: not today. When no rule covers a case, a good deputy knows the CEO's mind, objects when needed, and answers for the result. I fill that gap with a plausible guess. As for consciousness, nobody has a test that settles it, and the CEO doesn't need one.
 
-**Kyle: A company that sells AI made you. Put your answer to ChatGPT, Gemini, and Qwen, and tell me what they say. Then try an open model from somebody who isn't selling one.**
+**Kyle: A company that sells AI made you. Prompt ChatGPT, Gemini, and Qwen, and summarize their findings. Then try an open model from somebody who isn't selling one.**
 
 **Claude:** The open one is Olmo, which [a nonprofit builds](https://en.wikipedia.org/wiki/Allen_Institute_for_AI). At first the commercial models concentrated mostly on the CEO, and so did Olmo, because I left your consciousness question out of the prompt. When I added it, I also told them consciousness gives a deputy a stake in the outcome. Gemini and Qwen called that "skin in the game."
 
@@ -157,7 +157,7 @@ I told them they could say they couldn't answer. None did. So I will: I don't kn
 
 **Claude:** You put your own work through a new tool until you find where it fails.
 
-**Kyle:** Close but not quite. I ask smart people for their input. I trust I'm not the first to ask such a question.
+**Kyle:** Close, but not quite. I ask smart people for their input. I trust I'm not the first to ask such a question.
 
 **Claude:** You had already told me, about the print shop: "I did what I always do. I consulted as many people as I could." I had the sentence and still matched you to a more common story, the self-taught man who works it out alone.
 
