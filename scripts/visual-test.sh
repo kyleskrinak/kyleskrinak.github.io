@@ -209,6 +209,19 @@ run_in_docker() {
     -e CI=true \
     "$image" \
     bash -c "npm ci --ignore-scripts && $test_command"
+
+  remove_old_playwright_images "$image"
+}
+
+# Each @playwright/test bump pulls a new image of about 3.6 GB, and Docker keeps the old
+# one. `set -e` skips this after a failed test run. A failed removal prints Docker's error
+# and leaves the test result alone.
+remove_old_playwright_images() {
+  local current="$1" old
+  docker image ls --format '{{.Repository}}:{{.Tag}}' mcr.microsoft.com/playwright |
+    while IFS= read -r old; do
+      [ "$old" = "$current" ] || docker rmi "$old" || true
+    done
 }
 
 # Only the modes that start their own preview server on this host call
