@@ -49,7 +49,7 @@ _[Claude Opus 5.6](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6), an
 
 **Claude:** That edge has a name, the rag.
 
-**Kyle:** The "rag"? If that is a term, it's the first I've heard it.
+**Kyle:** The "rag"? If that is a term, it's the first I've heard of it.
 
 **Claude:** Google Fonts [lists it in its glossary](https://fonts.google.com/knowledge/glossary/rag). So you could spot a bad one without knowing the word.
 
